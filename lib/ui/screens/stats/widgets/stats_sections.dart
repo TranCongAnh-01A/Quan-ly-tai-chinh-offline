@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../logic/stats/stats_cubit.dart';
 import '../../../../logic/stats/stats_state.dart';
+import '../../../../logic/category/category_cubit.dart';
 
 class StatsFilterHeader extends StatelessWidget {
   final StatsLoaded state;
@@ -119,6 +120,7 @@ class StatsCategoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watchCategories();
     final entries = dataMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
     return ListView.separated(
@@ -176,6 +178,7 @@ class StatsPieChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watchCategories();
     final theme = Theme.of(context);
     final entries = dataMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
@@ -253,6 +256,7 @@ class StatsBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watchCategories();
     final theme = Theme.of(context);
     final entries = dataMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final maxValue = entries.isNotEmpty ? entries.first.value : 1.0;

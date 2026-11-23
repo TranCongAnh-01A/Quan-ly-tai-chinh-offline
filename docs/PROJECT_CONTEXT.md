@@ -49,7 +49,7 @@ lib/
 ├── main.dart                          # Entry point — khởi tạo DB, locale, BlocProviders
 ├── core/
 │   ├── constants/
-│   │   └── categories.dart            # 9 danh mục chi tiêu mặc định
+│   │   └── categories.dart            # Danh mục mặc định, bộ icon/màu, CategoryRegistry
 │   ├── theme/
 │   │   └── app_theme.dart             # Material 3 theme (Light/Dark) — Palette Blue Pastel
 │   └── utils/
@@ -143,7 +143,17 @@ flowchart TD
 
 ---
 
-## 5. Danh Mục Chi Tiêu Mặc Định (9 danh mục)
+## 5. Danh Mục Thu Chi
+
+Danh mục lưu trong Isar (collection `TransactionCategory`). Người dùng thêm, sửa tên/icon/màu, ẩn, sắp xếp và xóa danh mục ở **Cài đặt → Danh mục**, hoặc tạo nhanh bằng chip "Thêm" trong bộ chọn danh mục.
+
+- Giao dịch/hạn mức/khoản cố định trỏ tới danh mục bằng `key` (string), nên dữ liệu cũ không cần migrate.
+- Danh mục mặc định: sửa được, ẩn được (trừ `other`, `income`), **không xóa được**. App tự seed lại nếu thiếu khi mở app và sau khi khôi phục backup.
+- Xóa danh mục tự tạo: giao dịch và khoản cố định chuyển về `other` (hoặc `income` nếu là danh mục thu), hạn mức của danh mục đó bị xóa.
+- UI tra cứu đồng bộ bằng `getCategoryById()` (đọc `CategoryRegistry`); widget hiển thị danh mục gọi `context.watchCategories()` để vẽ lại khi danh mục đổi.
+- Backup JSON (từ version 2) có mảng `categories`, CSV zip có `categories.csv`. Khôi phục backup cũ thiếu danh mục thì app tạo lại "Danh mục khôi phục N" cho mã mà giao dịch đang trỏ tới.
+
+Danh mục mặc định:
 
 | ID | Tên | Icon | Dùng cho |
 | ---- | ----- | ------ | ---------- |
@@ -165,7 +175,7 @@ flowchart TD
 
 | # | Module | Mô tả |
 | --- | -------- | ------- |
-| 1 | **Chi tiêu/Thu nhập** | Thêm/Sửa/Xóa giao dịch, phân loại theo 9 danh mục |
+| 1 | **Chi tiêu/Thu nhập** | Thêm/Sửa/Xóa giao dịch, phân loại theo danh mục (tự tạo được) |
 | 2 | **Số dư lũy kế** | Tính balance = Dư đầu kỳ + Thu nhập - Chi tiêu |
 | 3 | **Ngân sách (Budget)** | Set hạn mức theo danh mục/tháng, cảnh báo 80%/100% |
 | 4 | **Chi tiêu cố định** | Template 1-chạm → clone thành giao dịch thật |

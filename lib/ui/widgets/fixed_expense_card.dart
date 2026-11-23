@@ -4,6 +4,7 @@ import '../../core/constants/categories.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../data/models/fixed_expense.dart';
+import '../../logic/category/category_cubit.dart';
 
 /// Thẻ chi tiêu cố định — nhấn để thanh toán nhanh.
 ///
@@ -24,6 +25,7 @@ class FixedExpenseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watchCategories();
     final category = getCategoryById(template.categoryId);
     final theme = Theme.of(context);
 

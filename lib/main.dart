@@ -5,7 +5,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/constants/categories.dart';
 import 'core/theme/app_theme.dart';
+import 'data/repositories/category_repository.dart';
+import 'logic/category/category_cubit.dart';
 import 'core/utils/receipt_storage.dart';
 import 'logic/budget/budget_cubit.dart';
 import 'logic/expense/expense_cubit.dart';
@@ -57,6 +60,13 @@ Future<void> _bootstrap() async {
 
     // Khởi tạo database
     await DatabaseService.initialize();
+
+    // Seed danh mục mặc định (lần đầu cài / sau khi lên bản có danh mục tự
+    // tạo) rồi nạp vào registry TRƯỚC frame đầu tiên, để getCategoryById()
+    // trả đúng tên ngay từ đầu.
+    final categoryRepo = CategoryRepository();
+    await categoryRepo.ensureDefaults();
+    CategoryRegistry.replaceAll(await categoryRepo.getAll());
 
     // Cache đường dẫn thư mục documents cho ảnh hóa đơn (xem ReceiptStorage)
     await ReceiptStorage.initialize();
@@ -138,6 +148,9 @@ class MoneJourApp extends StatelessWidget {
       providers: [
         BlocProvider(
           create: (_) => ThemeCubit(prefs)..loadTheme(),
+        ),
+        BlocProvider(
+          create: (_) => CategoryCubit(),
         ),
         BlocProvider(
           create: (_) => ExpenseCubit()..loadMonth(),

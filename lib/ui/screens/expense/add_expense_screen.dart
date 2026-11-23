@@ -51,9 +51,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
   bool get _isEditMode => widget.editExpense != null;
 
+  /// Giữ [current] nếu nó là danh mục đang chọn được của loại thu/chi này,
+  /// không thì lấy danh mục đầu tiên của loại đó.
+  static String _categoryForType(String current, {required bool isIncome}) {
+    final options = selectableCategories(isIncome: isIncome);
+    if (options.any((c) => c.id == current)) return current;
+    if (options.isNotEmpty) return options.first.id;
+    return isIncome ? defaultIncomeCategoryId : fallbackExpenseCategoryId;
+  }
+
   @override
   void initState() {
     super.initState();
+    if (!_isEditMode) {
+      _selectedCategory = _categoryForType(_selectedCategory, isIncome: false);
+    }
     if (_isEditMode) {
       final e = widget.editExpense!;
       _amountController.text = CurrencyInputFormatter()
@@ -200,12 +212,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 onSelectionChanged: (value) {
                   setState(() {
                     _txType = value.first;
-                    if (_txType == TransactionType.income) {
-                      _selectedCategory = 'income';
-                    } else if (_txType == TransactionType.expense && _selectedCategory == 'income') {
-                      _selectedCategory = 'food';
-                    } else if (_txType == TransactionType.transfer) {
+                    if (_txType == TransactionType.transfer) {
                       _selectedCategory = 'transfer';
+                    } else {
+                      _selectedCategory = _categoryForType(
+                        _selectedCategory,
+                        isIncome: _txType == TransactionType.income,
+                      );
                     }
                   });
                 },
@@ -358,10 +371,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
             const SizedBox(height: 24),
 
-            if (_txType == TransactionType.expense) ...[
+            if (_txType != TransactionType.transfer) ...[
               Text('Danh mục', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
               CategoryPicker(
                 selectedCategoryId: _selectedCategory,
+                isIncome: _txType == TransactionType.income,
                 onSelected: (id) => setState(() => _selectedCategory = id),
               ),
               const SizedBox(height: 24),

@@ -4,6 +4,7 @@ import '../../core/constants/categories.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../logic/budget/budget_state.dart';
+import '../../logic/category/category_cubit.dart';
 
 /// Widget hiển thị tiến trình budget 1 danh mục.
 ///
@@ -20,6 +21,7 @@ class BudgetProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watchCategories();
     final theme = Theme.of(context);
     final category = getCategoryById(progress.categoryId);
 

@@ -356,7 +356,7 @@ class _FilterTransactionSheetState extends State<FilterTransactionSheet> {
                           value: null,
                           child: Text('Tất cả danh mục'),
                         ),
-                        ...defaultExpenseCategories.map((cat) {
+                        ...CategoryRegistry.all.map((cat) {
                           return DropdownMenuItem<String>(
                             value: cat.id,
                             child: Row(

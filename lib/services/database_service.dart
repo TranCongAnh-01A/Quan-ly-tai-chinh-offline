@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -5,6 +6,7 @@ import '../data/models/budget.dart';
 import '../data/models/expense.dart';
 import '../data/models/fixed_expense.dart';
 import '../data/models/journal.dart';
+import '../data/models/transaction_category.dart';
 
 /// Singleton quản lý kết nối Isar Database.
 ///
@@ -25,13 +27,23 @@ class DatabaseService {
     final dir = await getApplicationDocumentsDirectory();
 
     _isar = await Isar.open(
-      [ExpenseSchema, JournalSchema, FixedExpenseSchema, BudgetSchema],
+      [
+        ExpenseSchema,
+        JournalSchema,
+        FixedExpenseSchema,
+        BudgetSchema,
+        TransactionCategorySchema,
+      ],
       directory: dir.path,
       name: 'mone_jour',
     );
 
     return _isar!;
   }
+
+  /// Dùng 1 instance Isar mở sẵn (test chạy với DB thật trong thư mục tạm).
+  @visibleForTesting
+  static void useInstanceForTest(Isar? isar) => _isar = isar;
 
   /// Trả về instance hiện tại. Ném lỗi nếu chưa initialize.
   static Isar get instance {

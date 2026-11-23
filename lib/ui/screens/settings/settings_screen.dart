@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/tutorial_dialog.dart';
 import '../../widgets/animated_slide_down.dart';
+import '../categories/category_management_screen.dart';
 import 'widgets/auto_backup_card.dart';
 import 'widgets/settings_sections.dart';
 
@@ -47,6 +48,19 @@ class SettingsScreen extends StatelessWidget {
           ),
 
 
+
+          SizedBox(height: 24),
+          FadeInSlideDown(
+            index: 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SettingsSectionTitle(title: 'Danh mục'),
+                SizedBox(height: 12),
+                CategoriesSettingsCard(),
+              ],
+            ),
+          ),
 
           SizedBox(height: 24),
           FadeInSlideDown(

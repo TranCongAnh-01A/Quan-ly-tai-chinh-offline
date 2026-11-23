@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/expense_grouper.dart';
 import '../../data/models/expense.dart';
+import '../../logic/category/category_cubit.dart';
 
 /// Widget hiển thị lịch sử giao dịch gộp nhóm theo ngày.
 ///
@@ -193,6 +194,7 @@ class _TransactionItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    context.watchCategories();
     final theme = Theme.of(context);
     final category = getCategoryById(expense.category);
     final isTransfer = expense.isTransfer;
