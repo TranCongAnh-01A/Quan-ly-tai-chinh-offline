@@ -13,7 +13,7 @@
 ### 1.2. Nền tảng Công nghệ & Thư viện (Core Stack)
 *   **Ngôn ngữ & Framework:** Dart & Flutter (Hỗ trợ đa nền tảng, tối ưu trên Windows Desktop).
 *   **Kiến trúc Quản lý State:** Clean Architecture kết hợp **Bloc / Cubit** (`flutter_bloc`), vận hành theo cơ chế phân tách rành mạch giữa 3 tầng: **Data Layer** $\leftrightarrow$ **Logic Layer** $\leftrightarrow$ **UI Layer**.
-*   **Cơ sở Dữ Liệu Cục Bộ (Local Database):** **Isar Database** (`isar`, `isar_flutter_libs`, `isar_generator`).
+*   **Cơ sở Dữ Liệu Cục Bộ (Local Database):** **Isar Database** — bản fork cộng đồng còn bảo trì (`isar_community`, `isar_community_flutter_libs`, `isar_community_generator`), tương thích file dữ liệu với Isar 3.1 gốc. Import bằng `package:isar_community/isar.dart`.
     *   *Lý do kỹ thuật:* Isar là CSDL NoSQL siêu nhanh, đảm bảo an toàn kiểu (Type-safe), Zero-boilerplate (không cần viết migration phức tạp), hỗ trợ lập chỉ mục kép (Composite Index) giúp mọi câu lệnh truy vấn thời gian và danh mục đạt độ phức tạp $O(1)$.
 *   **Bảo mật & Mã hóa:** Thư viện `crypto` (mã hóa SHA-256) và `local_auth` (Xác thực sinh trắc học / Vân tay / Windows Hello).
 *   **Giao diện & Thành phần phụ trợ:** `phosphor_flutter` (Hệ thống icon phong cách tối giản), `intl` (Định dạng tiền tệ, ngày tháng chuẩn Việt Nam `vi_VN`), `file_picker` & `archive` (Xuất/Nhập dữ liệu tệp nén ZIP/CSV).

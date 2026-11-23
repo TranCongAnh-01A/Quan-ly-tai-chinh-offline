@@ -16,7 +16,7 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
     project.evaluationDependsOn(":app")
 
-    // Fix cho các plugin cũ (VD: isar_flutter_libs) chưa khai báo namespace
+    // Fix cho các plugin cũ chưa khai báo namespace
     // mà AGP 8+ yêu cầu bắt buộc. Đọc package từ AndroidManifest.xml để inject.
     project.plugins.withId("com.android.library") {
         project.extensions.configure<com.android.build.gradle.LibraryExtension> {
@@ -33,7 +33,7 @@ subprojects {
 
     // Đồng bộ compileSdk của mọi plugin với app.
     //
-    // isar_flutter_libs compile bằng SDK cũ nên bản release chết ở
+    // Plugin compile bằng SDK cũ (trước đây là isar_flutter_libs) làm bản release chết ở
     // `verifyReleaseResources`: "resource android:attr/lStar not found"
     // (lStar là attribute của androidx core, cần compileSdk >= 31).
     //
