@@ -10,6 +10,7 @@ import '../data/models/expense.dart';
 import '../data/models/budget.dart';
 import '../data/models/fixed_expense.dart';
 import '../data/models/journal.dart';
+import '../data/models/transaction_category.dart';
 
 import '../core/utils/receipt_storage.dart';
 import '../ui/screens/auth/auth_wrapper.dart';
@@ -18,7 +19,9 @@ class ExportService {
   Isar get _db => DatabaseService.instance;
 
   /// Phiên bản định dạng backup. Tăng lên khi cấu trúc thay đổi.
-  static const int backupFormatVersion = 1;
+  ///   1: expenses, budgets, fixedExpenses, journals
+  ///   2: thêm categories (danh mục tự tạo)
+  static const int backupFormatVersion = 2;
 
   /// Dấu nhận dạng file backup của app.
   ///
@@ -38,6 +41,7 @@ class ExportService {
     final budgets = await _db.budgets.where().findAll();
     final fixedExpenses = await _db.fixedExpenses.where().findAll();
     final journals = await _db.journals.where().findAll();
+    final categories = await _db.transactionCategorys.where().findAll();
 
     final data = {
       // Metadata để phía import nhận diện và kiểm tra tính hợp lệ
@@ -80,10 +84,22 @@ class ExportService {
             'content': j.content,
             'date': j.date.toIso8601String(),
           }).toList(),
+      'categories': categories.map(categoryToJson).toList(),
     };
 
     return jsonEncode(data);
   }
+
+  static Map<String, dynamic> categoryToJson(TransactionCategory c) => {
+        'key': c.key,
+        'name': c.name,
+        'iconKey': c.iconKey,
+        'colorValue': c.colorValue,
+        'isIncome': c.isIncome,
+        'sortOrder': c.sortOrder,
+        'isDefault': c.isDefault,
+        'isHidden': c.isHidden,
+      };
 
   /// Đóng gói toàn bộ dữ liệu + ảnh hóa đơn thành 1 file ZIP.
   ///
@@ -163,6 +179,7 @@ class ExportService {
     final budgets = await _db.budgets.where().findAll();
     final fixedExpenses = await _db.fixedExpenses.where().findAll();
     final journals = await _db.journals.where().findAll();
+    final categories = await _db.transactionCategorys.where().findAll();
 
     // 1. Tạo CSV cho Expenses
     final expBuffer = StringBuffer();
@@ -201,6 +218,13 @@ class ExportService {
       jrnBuffer.writeln('${j.id},$title,$content,${j.date.toIso8601String()}');
     }
 
+    // 5. Tạo CSV cho Categories
+    final catBuffer = StringBuffer();
+    catBuffer.writeln('Key,Name,IconKey,ColorValue,IsIncome,SortOrder,IsDefault,IsHidden');
+    for (final c in categories) {
+      catBuffer.writeln('${_escapeCsvField(c.key)},${_escapeCsvField(c.name)},${_escapeCsvField(c.iconKey)},${c.colorValue},${c.isIncome},${c.sortOrder},${c.isDefault},${c.isHidden}');
+    }
+
     // Tạo file zip
     final archive = Archive();
     final expBytes = utf8.encode(expBuffer.toString());
@@ -212,6 +236,8 @@ class ExportService {
     archive.addFile(ArchiveFile('budgets.csv', budBytes.length, budBytes));
     archive.addFile(ArchiveFile('fixed_expenses.csv', fixBytes.length, fixBytes));
     archive.addFile(ArchiveFile('journals.csv', jrnBytes.length, jrnBytes));
+    final catBytes = utf8.encode(catBuffer.toString());
+    archive.addFile(ArchiveFile('categories.csv', catBytes.length, catBytes));
 
     final zipData = ZipEncoder().encode(archive);
     

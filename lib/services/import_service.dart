@@ -13,6 +13,8 @@ import '../data/models/expense.dart';
 import '../data/models/budget.dart';
 import '../data/models/fixed_expense.dart';
 import '../data/models/journal.dart';
+import '../data/models/transaction_category.dart';
+import '../data/repositories/category_repository.dart';
 import '../core/utils/receipt_storage.dart';
 import '../ui/screens/auth/auth_wrapper.dart';
 import 'export_service.dart';
@@ -200,6 +202,8 @@ class ImportService {
     'budgets.csv',
     'fixed_expenses.csv',
     'journals.csv',
+    // categories.csv cố ý KHÔNG nằm đây: zip chỉ có danh mục mà không có
+    // dữ liệu thì không được coi là backup (khôi phục sẽ xóa sạch dữ liệu).
   };
 
   /// Zip này là gói backup (có data.json) hay là bộ CSV?
@@ -241,6 +245,40 @@ class ImportService {
   /// Thời điểm tạo backup, null nếu là file đời cũ chưa có metadata.
   static DateTime? backupCreatedAt(Map<String, dynamic> data) =>
       DateTime.tryParse(data['exportedAt']?.toString() ?? '');
+
+  /// Map 1 phần tử `categories` trong backup JSON. Null nếu thiếu key/tên.
+  @visibleForTesting
+  TransactionCategory? categoryFromJson(Map<dynamic, dynamic> item) {
+    final key = _parseNullableString(item['key']);
+    final name = _parseNullableString(item['name']);
+    if (key == null || name == null) return null;
+    return TransactionCategory()
+      ..key = key
+      ..name = name
+      ..iconKey = _parseNullableString(item['iconKey']) ?? 'other'
+      ..colorValue = _parseInt(item['colorValue'], 0xFF94A3B8)
+      ..isIncome = _parseBool(item['isIncome'])
+      ..sortOrder = _parseInt(item['sortOrder'], 0)
+      ..isDefault = _parseBool(item['isDefault'])
+      ..isHidden = _parseBool(item['isHidden']);
+  }
+
+  /// Map 1 dòng categories.csv:
+  /// Key,Name,IconKey,ColorValue,IsIncome,SortOrder,IsDefault,IsHidden
+  @visibleForTesting
+  TransactionCategory? categoryFromCsvRow(List<dynamic> row) {
+    if (row.length < 2) return null;
+    return categoryFromJson({
+      'key': row[0],
+      'name': row[1],
+      'iconKey': row.length > 2 ? row[2] : null,
+      'colorValue': row.length > 3 ? row[3] : null,
+      'isIncome': row.length > 4 ? row[4] : null,
+      'sortOrder': row.length > 5 ? row[5] : null,
+      'isDefault': row.length > 6 ? row[6] : null,
+      'isHidden': row.length > 7 ? row[7] : null,
+    });
+  }
 
   /// Map 1 dòng CSV (file expenses.csv) thành Expense.
   ///
@@ -414,6 +452,18 @@ class ImportService {
             await _db.journals.put(j);
           }
         }
+
+        if (data['categories'] is List) {
+          for (final item in data['categories'] as List<dynamic>) {
+            if (item is! Map) continue;
+            final c = categoryFromJson(item);
+            if (c != null) await _db.transactionCategorys.putByKey(c);
+          }
+        }
+
+        // Backup đời cũ không có danh mục → seed mặc định + tạo lại danh mục
+        // mà giao dịch đang trỏ tới
+        await CategoryRepository.repairInTxn(_db);
       });
       return true;
     } catch (e) {
@@ -543,9 +593,16 @@ class ImportService {
                   ..date = DateTime.tryParse(row[3].toString()) ?? DateTime.now();
                 await _db.journals.put(j);
               }
+            } else if (filename == 'categories.csv') {
+              for (int i = 1; i < csvRows.length; i++) {
+                final c = categoryFromCsvRow(csvRows[i]);
+                if (c != null) await _db.transactionCategorys.putByKey(c);
+              }
             }
           }
         }
+
+        await CategoryRepository.repairInTxn(_db);
       });
       return true;
     } catch (e) {
