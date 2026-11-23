@@ -65,6 +65,11 @@ android {
                 // Bản ký debug KHÔNG phát hành lên Play Store được.
                 signingConfigs.getByName("debug")
             }
+            // Luật R8 riêng của app (xem proguard-rules.pro)
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

@@ -10,6 +10,7 @@ import '../../../core/constants/wallets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_input_formatter.dart';
 import '../../../core/utils/quick_entry_parser.dart';
+import '../../../services/receipt_ocr_service.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/receipt_storage.dart';
 import '../../../data/models/expense.dart';
@@ -149,8 +150,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     try {
       final pickedFile = await picker.pickImage(
         source: source,
-        imageQuality: 70, // Tối ưu dung lượng
-        maxWidth: 1024,
+        imageQuality: 75, // Tối ưu dung lượng
+        // 1600px: chữ nhỏ trên hóa đơn vẫn đủ nét để OCR đọc được
+        maxWidth: 1600,
       );
 
       if (pickedFile != null) {
@@ -162,6 +164,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           setState(() => _receiptImagePath = fileName);
         }
 
+        // Đọc tổng tiền/ngày trên hóa đơn (offline, ML Kit trên máy)
+        await _applyReceiptScan(pickedFile.path);
+
         // Ảnh vừa chụp ở phiên này mà đã bị thay thế → xóa ngay, nó chưa
         // từng được giao dịch nào tham chiếu.
         if (replaced != null && _sessionFiles.remove(replaced)) {
@@ -171,6 +176,35 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     } finally {
       AuthWrapper.pauseLock = false;
     }
+  }
+
+  /// Điền số tiền / ngày / ghi chú từ ảnh hóa đơn. Chỉ điền ô đang trống
+  /// (ngày thì chỉ khi chưa đổi), không ghi đè thứ người dùng đã nhập.
+  Future<void> _applyReceiptScan(String path) async {
+    if (!ReceiptOcrService.supported) return;
+    final scan = await ReceiptOcrService.scan(path);
+    if (!mounted || scan == null || scan.isEmpty) return;
+    final filled = <String>[];
+    setState(() {
+      if (scan.total != null && _amountController.text.trim().isEmpty) {
+        _amountController.text = formatVndInput(scan.total!);
+        filled.add(formatVndInput(scan.total!));
+      }
+      if (scan.date != null && !_isEditMode) {
+        _selectedDate = DateTime(scan.date!.year, scan.date!.month,
+            scan.date!.day, _selectedDate.hour, _selectedDate.minute);
+        filled.add('ngày ${scan.date!.day}/${scan.date!.month}');
+      }
+      if (scan.merchant != null && _noteController.text.trim().isEmpty) {
+        _noteController.text = scan.merchant!;
+        filled.add(scan.merchant!);
+      }
+    });
+    if (filled.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Đã đọc hóa đơn: ${filled.join(' · ')}'
+          '${scan.totalFromKeyword ? '' : ' — kiểm tra lại số tiền'}'),
+    ));
   }
 
   /// Bỏ ảnh khỏi giao dịch.
