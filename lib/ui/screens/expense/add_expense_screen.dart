@@ -9,6 +9,7 @@ import '../../../core/constants/categories.dart';
 import '../../../core/constants/wallets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_input_formatter.dart';
+import '../../../core/utils/quick_entry_parser.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/receipt_storage.dart';
 import '../../../data/models/expense.dart';
@@ -24,7 +25,10 @@ enum TransactionType { expense, income, transfer }
 class AddExpenseScreen extends StatefulWidget {
   final Expense? editExpense;
 
-  const AddExpenseScreen({super.key, this.editExpense});
+  /// Điền sẵn từ ô nhập nhanh (khi người dùng bấm "Sửa chi tiết").
+  final QuickEntry? prefill;
+
+  const AddExpenseScreen({super.key, this.editExpense, this.prefill});
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -100,6 +104,23 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       _receiptImagePath = e.receiptImagePath;
     } else {
       _selectedDate = DateTime.now();
+      final q = widget.prefill;
+      if (q != null) {
+        if (q.amount != null) {
+          _amountController.text = formatVndInput(q.amount!);
+        }
+        _noteController.text = q.note;
+        _txType = q.isIncome ? TransactionType.income : TransactionType.expense;
+        _selectedCategory = _categoryForType(
+          q.categoryId ?? '',
+          isIncome: q.isIncome,
+        );
+        // Giữ giờ hiện tại, chỉ đổi ngày
+        final now = DateTime.now();
+        _selectedDate = DateTime(q.date.year, q.date.month, q.date.day,
+            now.hour, now.minute);
+        if (q.walletKey != null) _walletKey = q.walletKey!;
+      }
     }
 
     _amountController.addListener(() {

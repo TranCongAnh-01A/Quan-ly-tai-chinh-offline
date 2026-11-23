@@ -225,7 +225,7 @@ void main() {
 
   test('addExpense() goi repository.add() dung 1 lan', () async {
     stubLoadMonth();
-    when(() => mockRepo.add(any())).thenAnswer((_) async {});
+    when(() => mockRepo.add(any())).thenAnswer((_) async => 1);
     cubit = ExpenseCubit(repository: mockRepo);
 
     await cubit.addExpense(

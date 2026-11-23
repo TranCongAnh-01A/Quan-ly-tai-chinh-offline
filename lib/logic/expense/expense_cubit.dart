@@ -122,8 +122,8 @@ class ExpenseCubit extends Cubit<ExpenseState> {
     await loadMonth(next);
   }
 
-  /// Thêm khoản chi tiêu/thu nhập mới.
-  Future<void> addExpense({
+  /// Thêm khoản chi tiêu/thu nhập mới, trả về id.
+  Future<int> addExpense({
     required double amount,
     required String category,
     required DateTime date,
@@ -148,8 +148,8 @@ class ExpenseCubit extends Cubit<ExpenseState> {
       ..note = note
       ..createdAt = DateTime.now();
 
-    await _repository.add(expense);
     // Không cần emit thủ công — watchChanges() sẽ trigger _reload()
+    return _repository.add(expense);
   }
 
   /// Cập nhật khoản chi tiêu đã tồn tại.

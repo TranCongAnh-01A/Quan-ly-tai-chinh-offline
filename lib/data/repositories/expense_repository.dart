@@ -12,9 +12,9 @@ import '../models/expense.dart';
 class ExpenseRepository {
   Isar get _db => DatabaseService.instance;
 
-  /// Thêm khoản chi tiêu/thu nhập mới.
-  Future<void> add(Expense expense) async {
-    await _db.writeTxn(() => _db.expenses.put(expense));
+  /// Thêm khoản chi tiêu/thu nhập mới, trả về id (để hoàn tác được).
+  Future<int> add(Expense expense) async {
+    return _db.writeTxn(() => _db.expenses.put(expense));
   }
 
   /// Cập nhật khoản chi tiêu đã tồn tại.

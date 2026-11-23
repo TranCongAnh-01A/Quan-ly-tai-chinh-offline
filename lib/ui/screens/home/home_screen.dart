@@ -18,6 +18,7 @@ import 'widgets/home_sections.dart';
 import '../expense/add_expense_screen.dart';
 import 'widgets/pending_payments_section.dart';
 import 'widgets/planning_shortcuts.dart';
+import 'widgets/quick_add_bar.dart';
 
 /// Màn hình Trang chủ — Dashboard tổng quan + Chi tiêu cố định.
 ///
@@ -146,6 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             ),
+
+            // ── Nhập nhanh ──
+            const QuickAddBar(),
 
             // ── Lối tắt: Vay / nợ, Mục tiêu ──
             const PlanningShortcuts(),
