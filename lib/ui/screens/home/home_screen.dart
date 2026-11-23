@@ -16,6 +16,8 @@ import '../../widgets/summary_card.dart';
 import '../../widgets/tutorial_dialog.dart';
 import 'widgets/home_sections.dart';
 import '../expense/add_expense_screen.dart';
+import 'widgets/pending_payments_section.dart';
+import 'widgets/planning_shortcuts.dart';
 
 /// Màn hình Trang chủ — Dashboard tổng quan + Chi tiêu cố định.
 ///
@@ -111,8 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   totalExpense: state.totalExpense,
                                   totalIncome: state.totalIncome,
                                   balance: state.balance,
-                                  totalCash: state.totalCash,
-                                  totalBank: state.totalBank,
+                                  walletBalances: state.walletBalances,
                                 ),
                               // Nút '+' thêm giao dịch nhanh
                               Positioned(
@@ -144,6 +145,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   return const SizedBox.shrink();
                 },
               ),
+            ),
+
+            // ── Lối tắt: Vay / nợ, Mục tiêu ──
+            const PlanningShortcuts(),
+
+            // ── Section: Khoản cố định chờ xác nhận ──
+            BlocBuilder<FixedExpenseCubit, FixedExpenseState>(
+              builder: (context, state) {
+                if (state is! FixedExpenseLoaded) return const SizedBox.shrink();
+                final pending = state.pending(DateTime.now());
+                if (pending.isEmpty) return const SizedBox.shrink();
+                return PendingPaymentsSection(pending: pending);
+              },
             ),
 
             // ── Section: Chi tiêu cố định ──

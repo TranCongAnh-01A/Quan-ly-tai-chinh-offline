@@ -7,6 +7,9 @@ import '../data/models/expense.dart';
 import '../data/models/fixed_expense.dart';
 import '../data/models/journal.dart';
 import '../data/models/transaction_category.dart';
+import '../data/models/wallet.dart';
+import '../data/models/debt.dart';
+import '../data/models/savings_goal.dart';
 
 /// Singleton quản lý kết nối Isar Database.
 ///
@@ -16,6 +19,18 @@ import '../data/models/transaction_category.dart';
 ///   - Singleton đảm bảo toàn app chỉ dùng 1 kết nối duy nhất
 class DatabaseService {
   static Isar? _isar;
+
+  /// Mọi collection của app. Test mở Isar thật cũng dùng danh sách này.
+  static const List<CollectionSchema<dynamic>> schemas = [
+    ExpenseSchema,
+    JournalSchema,
+    FixedExpenseSchema,
+    BudgetSchema,
+    TransactionCategorySchema,
+    WalletSchema,
+    DebtSchema,
+    SavingsGoalSchema,
+  ];
 
   /// Khởi tạo Isar database. Gọi 1 lần duy nhất trong main().
   ///
@@ -27,13 +42,7 @@ class DatabaseService {
     final dir = await getApplicationDocumentsDirectory();
 
     _isar = await Isar.open(
-      [
-        ExpenseSchema,
-        JournalSchema,
-        FixedExpenseSchema,
-        BudgetSchema,
-        TransactionCategorySchema,
-      ],
+      schemas,
       directory: dir.path,
       name: 'mone_jour',
     );

@@ -6,9 +6,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/constants/categories.dart';
+import 'core/constants/wallets.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/category_repository.dart';
+import 'data/repositories/wallet_repository.dart';
 import 'logic/category/category_cubit.dart';
+import 'logic/wallet/wallet_cubit.dart';
+import 'logic/debt/debt_cubit.dart';
+import 'logic/savings_goal/savings_goal_cubit.dart';
 import 'core/utils/receipt_storage.dart';
 import 'logic/budget/budget_cubit.dart';
 import 'logic/expense/expense_cubit.dart';
@@ -67,6 +72,10 @@ Future<void> _bootstrap() async {
     final categoryRepo = CategoryRepository();
     await categoryRepo.ensureDefaults();
     CategoryRegistry.replaceAll(await categoryRepo.getAll());
+
+    final walletRepo = WalletRepository();
+    await walletRepo.ensureDefaults();
+    WalletRegistry.replaceAll(await walletRepo.getAll());
 
     // Cache đường dẫn thư mục documents cho ảnh hóa đơn (xem ReceiptStorage)
     await ReceiptStorage.initialize();
@@ -153,7 +162,18 @@ class MoneJourApp extends StatelessWidget {
           create: (_) => CategoryCubit(),
         ),
         BlocProvider(
-          create: (_) => ExpenseCubit()..loadMonth(),
+          create: (_) => WalletCubit(),
+        ),
+        BlocProvider(
+          create: (_) => DebtCubit()..load(),
+        ),
+        BlocProvider(
+          create: (_) => SavingsGoalCubit()..load(),
+        ),
+        BlocProvider(
+          create: (_) => ExpenseCubit(
+            walletRepository: WalletRepository(),
+          )..loadMonth(),
         ),
         BlocProvider(
           create: (_) => FixedExpenseCubit()..loadTemplates(),
