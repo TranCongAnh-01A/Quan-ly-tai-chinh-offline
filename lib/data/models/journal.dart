@@ -16,4 +16,8 @@ class Journal {
   /// Ngày tạo ghi chú
   @Index()
   late DateTime date;
+
+  /// Cảm xúc trong ngày, 1 (rất tệ) → 5 (rất vui). Null = không chọn.
+  /// Dùng để đối chiếu tâm trạng với chi tiêu (xem MoodInsight).
+  int? mood;
 }

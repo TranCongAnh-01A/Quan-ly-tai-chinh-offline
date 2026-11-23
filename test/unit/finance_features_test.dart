@@ -8,6 +8,7 @@ import 'package:mone_jour/core/utils/recurrence.dart';
 import 'package:mone_jour/core/utils/wallet_balance.dart';
 import 'package:mone_jour/data/models/expense.dart';
 import 'package:mone_jour/data/models/fixed_expense.dart';
+import 'package:mone_jour/data/models/journal.dart';
 import 'package:mone_jour/data/models/savings_goal.dart';
 import 'package:mone_jour/data/repositories/debt_repository.dart';
 import 'package:mone_jour/data/repositories/expense_repository.dart';
@@ -310,6 +311,11 @@ void main() {
       ..createdAt = DateTime(2026, 11, 1));
     await SavingsGoalRepository().addEntry(goalId, 700000, note: 'Lương');
 
+    await isar.writeTxn(() => isar.journals.put(Journal()
+      ..content = 'Mệt'
+      ..date = DateTime(2026, 11, 3)
+      ..mood = 2));
+
     final json = await ExportService().getAllDataAsJsonString();
     final before = computeWalletBalances(
         await isar.expenses.where().findAll(), await WalletRepository().getAll());
@@ -335,6 +341,8 @@ void main() {
     expect(f.remind, isFalse);
     expect(f.walletKey, walletKey);
     expect(f.lastHandledPeriod, 202610);
+
+    expect((await isar.journals.where().findFirst())!.mood, 2);
 
     final g = (await SavingsGoalRepository().getAll()).single;
     expect(g.savedAmount, 700000);

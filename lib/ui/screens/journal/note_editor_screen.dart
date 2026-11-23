@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../data/models/journal.dart';
 import '../../../logic/journal/journal_cubit.dart';
+import 'journal_widgets.dart';
 
 /// Màn hình chỉnh sửa ghi chú toàn màn hình.
 ///
@@ -29,6 +30,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   /// Ghi nhận trạng thái ban đầu để so sánh khi rời màn hình
   late final String _initialTitle;
   late final String _initialContent;
+  late final int? _initialMood;
+
+  /// Cảm xúc trong ngày (1–5), null = chưa chọn.
+  int? _mood;
 
   /// Cờ chống lưu trùng lặp — tránh tạo 2 bản ghi khi cả AppBar back
   /// và PopScope đều trigger _saveNote
@@ -38,7 +43,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   bool get _hasChanges =>
       _titleController.text.trim() != _initialTitle ||
-      _contentController.text.trim() != _initialContent;
+      _contentController.text.trim() != _initialContent ||
+      _mood != _initialMood;
 
   bool get _hasContent => _contentController.text.trim().isNotEmpty;
 
@@ -53,6 +59,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     _initialTitle = widget.editNote?.title?.trim() ?? '';
     _initialContent = widget.editNote?.content.trim() ?? '';
+    _initialMood = widget.editNote?.mood;
+    _mood = _initialMood;
 
     // Tự động focus vào nội dung khi tạo mới
     if (!_isEditing) {
@@ -92,13 +100,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     if (_isEditing) {
       final updated = widget.editNote!
         ..title = title.isEmpty ? null : title
-        ..content = content;
+        ..content = content
+        ..mood = _mood;
       await cubit.updateJournal(updated);
     } else {
       await cubit.addJournal(
         title: title.isEmpty ? null : title,
         content: content,
         date: DateTime.now(),
+        mood: _mood,
       );
     }
   }
@@ -186,6 +196,21 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 maxLines: null,
               ),
 
+              const SizedBox(height: 8),
+              Text(
+                'Hôm nay bạn thấy thế nào?',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              MoodPicker(
+                value: _mood,
+                onChanged: (v) => setState(() => _mood = v),
+              ),
+              const SizedBox(height: 8),
+              DaySpendingPanel(day: widget.editNote?.date ?? DateTime.now()),
+
               const Divider(height: 24),
 
               // ── Nội dung ──
@@ -202,7 +227,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ),
                 textCapitalization: TextCapitalization.sentences,
                 maxLines: null,
-                minLines: 20,
+                minLines: 12,
                 keyboardType: TextInputType.multiline,
               ),
             ],

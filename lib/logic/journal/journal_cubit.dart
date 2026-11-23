@@ -29,12 +29,14 @@ class JournalCubit extends Cubit<JournalState> {
     String? title,
     required String content,
     required DateTime date,
+    int? mood,
   }) async {
     try {
       final journal = Journal()
         ..title = title
         ..content = content
-        ..date = date;
+        ..date = date
+        ..mood = mood;
       await _repository.add(journal);
     } catch (e) {
       emit(JournalError(e.toString()));

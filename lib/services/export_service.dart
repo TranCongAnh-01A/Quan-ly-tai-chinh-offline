@@ -26,7 +26,8 @@ class ExportService {
   ///   2: thêm categories (danh mục tự tạo)
   ///   3: thêm wallets, debts, savingsGoals; giao dịch có walletKey/
   ///      toWalletKey/isDebt/debtId; khoản cố định có lịch lặp
-  static const int backupFormatVersion = 3;
+  ///   4: ghi chú có mood
+  static const int backupFormatVersion = 4;
 
   /// Dấu nhận dạng file backup của app.
   ///
@@ -99,6 +100,7 @@ class ExportService {
             'title': j.title,
             'content': j.content,
             'date': j.date.toIso8601String(),
+            'mood': j.mood,
           }).toList(),
       'categories': categories.map(categoryToJson).toList(),
       'wallets': wallets.map(walletToJson).toList(),
@@ -274,11 +276,11 @@ class ExportService {
 
     // 4. Tạo CSV cho Journals
     final jrnBuffer = StringBuffer();
-    jrnBuffer.writeln('ID,Title,Content,Date');
+    jrnBuffer.writeln('ID,Title,Content,Date,Mood');
     for (final j in journals) {
       final title = _escapeCsvField(j.title);
       final content = _escapeCsvField(j.content);
-      jrnBuffer.writeln('${j.id},$title,$content,${j.date.toIso8601String()}');
+      jrnBuffer.writeln('${j.id},$title,$content,${j.date.toIso8601String()},${j.mood ?? ''}');
     }
 
     // 5. Tạo CSV cho Categories

@@ -259,6 +259,11 @@ class ImportService {
     return int.tryParse(value.toString());
   }
 
+  int? _parseMood(dynamic value) {
+    final m = _parseNullableInt(value);
+    return (m != null && m >= 1 && m <= 5) ? m : null;
+  }
+
   /// Ngày đến hạn hợp lệ 1–31, ngoài khoảng đó coi như không lặp.
   int? _parseDueDay(dynamic value) {
     final day = _parseNullableInt(value);
@@ -598,7 +603,8 @@ class ImportService {
               ..id = _parseInt(item['id'], Isar.autoIncrement)
               ..title = item['title']?.toString()
               ..content = item['content']?.toString() ?? ''
-              ..date = DateTime.tryParse(item['date']?.toString() ?? '') ?? DateTime.now();
+              ..date = DateTime.tryParse(item['date']?.toString() ?? '') ?? DateTime.now()
+              ..mood = _parseMood(item['mood']);
             await _db.journals.put(j);
           }
         }
@@ -762,7 +768,8 @@ class ImportService {
                   ..id = _parseInt(row[0], Isar.autoIncrement)
                   ..title = _parseNullableString(row[1])
                   ..content = row[2].toString()
-                  ..date = DateTime.tryParse(row[3].toString()) ?? DateTime.now();
+                  ..date = DateTime.tryParse(row[3].toString()) ?? DateTime.now()
+                  ..mood = row.length > 4 ? _parseMood(row[4]) : null;
                 await _db.journals.put(j);
               }
             } else if (filename == 'wallets.csv') {

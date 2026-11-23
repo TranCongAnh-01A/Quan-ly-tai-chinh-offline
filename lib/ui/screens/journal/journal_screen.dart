@@ -9,6 +9,14 @@ import '../../../logic/journal/journal_state.dart';
 import 'note_editor_screen.dart';
 import '../../widgets/tutorial_dialog.dart';
 import '../../widgets/animated_slide_down.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/date_formatter.dart';
+import '../../../core/utils/mood.dart';
+import '../../../data/models/expense.dart';
+import '../../../data/repositories/expense_repository.dart';
+import '../../../logic/expense/expense_cubit.dart';
+import '../../../logic/expense/expense_state.dart';
+import 'journal_widgets.dart';
 
 /// Màn hình danh sách ghi chú.
 ///
@@ -24,10 +32,23 @@ class JournalScreen extends StatefulWidget {
 }
 
 class _JournalScreenState extends State<JournalScreen> {
+  /// Toàn bộ giao dịch — để hiện chi tiêu theo ngày cạnh ghi chú và tính
+  /// nhận xét tâm trạng ↔ chi tiêu.
+  List<Expense> _expenses = const [];
+
   @override
   void initState() {
     super.initState();
     context.read<JournalCubit>().loadJournals();
+    _loadExpenses();
+  }
+
+  Future<void> _loadExpenses() async {
+    final all = await ExpenseRepository().getByDateRange(
+      DateTime(1970),
+      DateTime.now().add(const Duration(days: 1)),
+    );
+    if (mounted) setState(() => _expenses = all);
   }
 
   @override
@@ -53,41 +74,44 @@ class _JournalScreenState extends State<JournalScreen> {
           ),
         ),
       ),
-      body: BlocBuilder<JournalCubit, JournalState>(
-        builder: (context, state) {
-          if (state is JournalLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (state is JournalError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline,
-                      size: 48, color: AppTheme.dangerRed),
-                  const SizedBox(height: 12),
-                  Text(state.message, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () =>
-                        context.read<JournalCubit>().loadJournals(),
-                    child: const Text('Thử lại'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          if (state is JournalLoaded) {
-            if (state.journals.isEmpty) {
-              return _buildEmptyState(theme);
+      body: BlocListener<ExpenseCubit, ExpenseState>(
+        listener: (_, __) => _loadExpenses(),
+        child: BlocBuilder<JournalCubit, JournalState>(
+          builder: (context, state) {
+            if (state is JournalLoading) {
+              return const Center(child: CircularProgressIndicator());
             }
-            return _buildNotesList(context, state.journals);
-          }
 
-          return const SizedBox.shrink();
-        },
+            if (state is JournalError) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline,
+                        size: 48, color: AppTheme.dangerRed),
+                    const SizedBox(height: 12),
+                    Text(state.message, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          context.read<JournalCubit>().loadJournals(),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            if (state is JournalLoaded) {
+              if (state.journals.isEmpty) {
+                return _buildEmptyState(theme);
+              }
+              return _buildNotesList(context, state.journals);
+            }
+
+            return const SizedBox.shrink();
+          },
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openEditor(context),
@@ -136,14 +160,23 @@ class _JournalScreenState extends State<JournalScreen> {
 
   /// Danh sách ghi chú dạng khối
   Widget _buildNotesList(BuildContext context, List<Journal> journals) {
+    final insight = MoodInsight.compute(journals, _expenses);
+    final spentByDay = dailySpending(_expenses);
+    final hasInsight = insight.message != null;
+
     return ListView.separated(
       padding: const EdgeInsets.only(left: 20, right: 20, top: 10, bottom: 80),
-      itemCount: journals.length,
+      itemCount: journals.length + (hasInsight ? 1 : 0),
       separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
+      itemBuilder: (context, rawIndex) {
+        if (hasInsight && rawIndex == 0) {
+          return MoodInsightCard(insight: insight);
+        }
+        final index = hasInsight ? rawIndex - 1 : rawIndex;
         return FadeInSlideDown(
           index: index,
           child: _NoteCard(
+            spent: spentByDay[dateOnly(journals[index].date)] ?? 0,
             note: journals[index],
             onTap: () => _openEditor(context, editNote: journals[index]),
             onLongPress: () => _showDeleteSheet(context, journals[index]),
@@ -280,8 +313,12 @@ class _NoteCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
+  /// Tổng chi trong ngày của ghi chú.
+  final double spent;
+
   const _NoteCard({
     required this.note,
+    required this.spent,
     required this.onTap,
     required this.onLongPress,
   });
@@ -335,13 +372,33 @@ class _NoteCard extends StatelessWidget {
 
               const SizedBox(height: 10),
 
-              // ── Ngày tạo ──
-              Text(
-                dateStr,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
-                  fontSize: 11,
-                ),
+              // ── Ngày tạo · cảm xúc · chi trong ngày ──
+              Row(
+                children: [
+                  Text(
+                    dateStr,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.35),
+                      fontSize: 11,
+                    ),
+                  ),
+                  if (moodOf(note.mood) != null) ...[
+                    const SizedBox(width: 8),
+                    Text(moodOf(note.mood)!.emoji,
+                        style: const TextStyle(fontSize: 14)),
+                  ],
+                  const Spacer(),
+                  if (spent > 0)
+                    Text(
+                      'Chi ${formatVND(spent)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.expenseRed.withValues(alpha: 0.8),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
