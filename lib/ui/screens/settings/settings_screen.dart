@@ -4,6 +4,7 @@ import '../../widgets/tutorial_dialog.dart';
 import '../../widgets/animated_slide_down.dart';
 import '../categories/category_management_screen.dart';
 import '../wallets/wallet_management_screen.dart';
+import '../../widgets/home_widget_sync.dart';
 import 'widgets/auto_backup_card.dart';
 import 'widgets/settings_sections.dart';
 
@@ -74,6 +75,8 @@ class SettingsScreen extends StatelessWidget {
                 SettingsSectionTitle(title: 'Bảo mật'),
                 SizedBox(height: 12),
                 SecurityCard(),
+                SizedBox(height: 12),
+                HomeWidgetSettingTile(),
               ],
             ),
           ),

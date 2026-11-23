@@ -1,4 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:home_widget/home_widget.dart';
+
+import '../../logic/expense/expense_cubit.dart';
+import '../../services/home_widget_service.dart';
+import '../screens/expense/add_expense_screen.dart';
 
 import '../screens/expense/expense_list_screen.dart';
 import '../screens/home/home_screen.dart';
@@ -29,12 +37,40 @@ class _AppNavigationState extends State<AppNavigation> {
     SettingsScreen(),
   ];
 
+  StreamSubscription<Uri?>? _widgetClicks;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndShowTutorial();
+      _listenHomeWidget();
     });
+  }
+
+  @override
+  void dispose() {
+    _widgetClicks?.cancel();
+    super.dispose();
+  }
+
+  /// Bấm "+" trên widget màn hình chính → mở thẳng màn thêm giao dịch.
+  /// Màn này nằm sau khóa PIN nên chỉ chạy khi đã mở khóa.
+  Future<void> _listenHomeWidget() async {
+    if (!HomeWidgetService.supported) return;
+    _handleWidgetUri(await HomeWidget.initiallyLaunchedFromHomeWidget());
+    _widgetClicks = HomeWidget.widgetClicked.listen(_handleWidgetUri);
+  }
+
+  void _handleWidgetUri(Uri? uri) {
+    if (uri == null || !mounted) return;
+    if (uri.toString() != HomeWidgetService.addUri) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => BlocProvider.value(
+        value: context.read<ExpenseCubit>(),
+        child: const AddExpenseScreen(),
+      ),
+    ));
   }
 
   Future<void> _checkAndShowTutorial() async {

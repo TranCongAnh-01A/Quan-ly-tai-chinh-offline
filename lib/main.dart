@@ -25,6 +25,7 @@ import 'logic/theme/theme_cubit.dart';
 import 'logic/settings/settings_cubit.dart';
 import 'services/database_service.dart';
 import 'ui/screens/splash/splash_screen.dart';
+import 'ui/widgets/home_widget_sync.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/cloud_sync_service.dart';
@@ -185,7 +186,8 @@ class MoneJourApp extends StatelessWidget {
           create: (_) => JournalCubit(JournalRepository())..loadJournals(),
         ),
         BlocProvider(
-          create: (_) => StatsCubit()..loadStatsByMonth(DateTime.now().month, DateTime.now().year),
+          create: (_) => StatsCubit()
+            ..loadStatsByMonth(DateTime.now().month, DateTime.now().year),
         ),
         BlocProvider(
           create: (_) => SettingsCubit(prefs),
@@ -199,26 +201,29 @@ class MoneJourApp extends StatelessWidget {
           ),
         ),
       ],
-      child: BlocBuilder<ThemeCubit, ThemeState>(
-        builder: (context, themeState) {
-          return MaterialApp(
-            title: 'Giản Ký',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: themeState.themeMode,
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: const [
-              Locale('vi', 'VN'),
-              Locale('en', 'US'),
-            ],
-            home: SplashScreen(prefs: prefs),
-          );
-        },
+      child: HomeWidgetSync(
+        prefs: prefs,
+        child: BlocBuilder<ThemeCubit, ThemeState>(
+          builder: (context, themeState) {
+            return MaterialApp(
+              title: 'Giản Ký',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: themeState.themeMode,
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [
+                Locale('vi', 'VN'),
+                Locale('en', 'US'),
+              ],
+              home: SplashScreen(prefs: prefs),
+            );
+          },
+        ),
       ),
     );
   }
