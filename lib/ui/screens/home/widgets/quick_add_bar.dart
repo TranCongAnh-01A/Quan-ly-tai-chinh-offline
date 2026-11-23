@@ -9,8 +9,10 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/quick_entry_parser.dart';
 import '../../../../core/utils/vietnamese_text.dart';
 import '../../../../data/models/expense.dart';
+import '../../../../logic/budget/budget_cubit.dart';
 import '../../../../logic/expense/expense_cubit.dart';
 import '../../../../logic/expense/expense_state.dart';
+import '../../../widgets/budget_warning_dialog.dart';
 import '../../expense/add_expense_screen.dart';
 
 /// Ô nhập nhanh trên Trang chủ: gõ "cafe 35k hôm qua" rồi Enter là lưu.
@@ -75,13 +77,34 @@ class _QuickAddBarState extends State<QuickAddBar> {
     final category = entry.categoryId ??
         (entry.isIncome ? defaultIncomeCategoryId : fallbackExpenseCategoryId);
     final now = DateTime.now();
+    final date = DateTime(entry.date.year, entry.date.month, entry.date.day,
+        now.hour, now.minute);
+
+    // Cảnh báo hạn mức giống hệt form thêm giao dịch (chỉ khoản chi)
+    if (!entry.isIncome) {
+      final warning = await context.read<BudgetCubit>().checkBudgetWarning(
+            category,
+            entry.amount!,
+            date: date,
+          );
+      if (warning != null) {
+        if (!mounted) return;
+        final proceed = await confirmBudgetWarning(
+          context,
+          warning: warning,
+          categoryId: category,
+          date: date,
+        );
+        // Hủy thì giữ nguyên chữ trong ô để người dùng sửa lại
+        if (!proceed) return;
+      }
+    }
 
     final id = await cubit.addExpense(
       amount: entry.amount!,
       category: category,
       isIncome: entry.isIncome,
-      date: DateTime(entry.date.year, entry.date.month, entry.date.day,
-          now.hour, now.minute),
+      date: date,
       walletKey: walletKey,
       source: walletKey == cashWalletKey
           ? FundingSource.cash

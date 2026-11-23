@@ -15,8 +15,8 @@ import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/receipt_storage.dart';
 import '../../../data/models/expense.dart';
 import '../../../logic/budget/budget_cubit.dart';
-import '../../../logic/budget/budget_state.dart';
 import '../../../logic/expense/expense_cubit.dart';
+import '../../widgets/budget_warning_dialog.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/wallet_picker.dart';
 import '../auth/auth_wrapper.dart';
@@ -571,48 +571,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       );
 
       if (warning != null && mounted) {
-        final categoryName = getCategoryById(finalCategory).name;
-        final shouldContinue = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            icon: Icon(
-              warning.status == BudgetStatus.exceeded
-                  ? Icons.warning_amber_rounded
-                  : Icons.info_outline_rounded,
-              color: warning.status == BudgetStatus.exceeded
-                  ? AppTheme.dangerRed
-                  : Colors.orange,
-              size: 40,
-            ),
-            title: Text(
-              warning.status == BudgetStatus.exceeded
-                  ? 'Vượt hạn mức!'
-                  : 'Sắp vượt hạn mức',
-            ),
-            content: Text(
-              'Danh mục "$categoryName" sẽ đạt ${warning.percentage}% hạn mức '
-              'tháng ${_selectedDate.month}/${_selectedDate.year}.\n'
-              'Bạn có chắc chắn muốn lưu giao dịch này?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Hủy'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: warning.status == BudgetStatus.exceeded
-                      ? AppTheme.dangerRed
-                      : Colors.orange,
-                ),
-                child: const Text('Vẫn lưu'),
-              ),
-            ],
-          ),
+        final shouldContinue = await confirmBudgetWarning(
+          context,
+          warning: warning,
+          categoryId: finalCategory,
+          date: _selectedDate,
         );
-
-        if (shouldContinue != true) return;
+        if (!shouldContinue) return;
       }
     }
 
