@@ -64,6 +64,25 @@ storeFile=<đường_dẫn_tới_file_.jks>
 
 Có file này thì `flutter build appbundle --release` tự động ký bằng khóa thật.
 
+### Chọn lệnh build theo mục đích
+
+| Mục đích | Lệnh | Dung lượng |
+|---|---|---|
+| Đăng Play Store | `flutter build appbundle --release` | Play Store chỉ gửi phần đúng máy người dùng |
+| Gửi file APK cài trực tiếp | `flutter build apk --release --split-per-abi` | ~36 MB (arm64), ~30 MB (armv7) |
+| APK chạy mọi máy (1 file) | `flutter build apk --release` | ~95 MB |
+
+**Tránh gửi APK universal** (lệnh cuối): nó gói thư viện native của cả 3 kiến
+trúc CPU nên nặng gấp gần 3 lần. Với `--split-per-abi`, gần như mọi điện thoại
+Android hiện nay dùng file `app-arm64-v8a-release.apk`; máy rất cũ (trước
+khoảng 2017) dùng `app-armeabi-v7a-release.apk`; `x86_64` chỉ cho máy ảo.
+
+Thành phần nặng nhất mỗi kiến trúc là Flutter engine (~11 MB), code Dart của
+app (~9 MB) và **ML Kit đọc hóa đơn (~10,5 MB)**. ML Kit được cố ý đóng gói
+sẵn trong app thay vì dùng bản qua Google Play Services (nhẹ hơn ~10 MB):
+bản Play Services phải tải model qua mạng ở lần dùng đầu và cần máy có
+Play Services — trái với nguyên tắc chạy offline 100% của app.
+
 ## 📚 Tài liệu chi tiết
 
 Để tìm hiểu sâu hơn về kiến trúc dự án, cách thiết lập cấu hình nâng cao, hoặc cách đóng góp mã nguồn, vui lòng xem trong thư mục `docs/`:
