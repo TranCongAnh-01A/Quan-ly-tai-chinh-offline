@@ -58,14 +58,36 @@ Bạn tự build thì APK mang chữ ký khác với APK trong nhóm. Hệ quả
 - **Sao lưu Google Drive báo lỗi 10.** Đăng nhập Google gắn với mã SHA-1 của khóa ký trong project Google Cloud
   của app. Khóa khác thì đăng nhập bị từ chối. Các tính năng khác chạy offline nên không ảnh hưởng.
 
-Chọn 1 trong 2 cách:
+Chọn 1 trong 3 cách:
 
 1. **Một người build, gửi APK cho cả nhóm** (cách đang dùng). Không phải làm gì thêm.
-2. **Nhiều người cùng build: dùng chung 1 file khóa.**
+2. **Mỗi người tự build, tự cài cho máy mình** (xem mục ngay dưới).
+3. **Nhiều người cùng build cho cả nhóm: dùng chung 1 file khóa.**
    - Người build chính gửi riêng file `debug.keystore` của mình qua tin nhắn riêng. **Không đưa lên git.**
    - Người nhận sao lưu file `debug.keystore` cũ của mình, rồi chép file nhận được đè vào
      `C:\Users\<tên>\.android\debug.keystore`.
    - Khi đó APK của mọi người có cùng chữ ký: cài đè chéo được và đăng nhập Drive chạy luôn.
+
+### Mỗi người tự build cho mình
+
+Mỗi người lấy source, tự build APK trên máy mình và chỉ cài lên điện thoại của mình. Cách này **gần như
+không có vấn đề gì**:
+
+- **Cài và cập nhật bình thường.** Chữ ký chỉ cần khớp giữa bản cũ và bản mới trên cùng 1 điện thoại. Luôn
+  build trên cùng 1 máy tính thì luôn cùng chữ ký, cài đè bao nhiêu lần dữ liệu vẫn còn.
+- **Dữ liệu mỗi người vẫn riêng**, nằm trên điện thoại của người đó.
+- **Chuyển dữ liệu giữa các bản vẫn được.** File xuất ra (**Cài đặt → Quản lý dữ liệu → Xuất dữ liệu**) không
+  phụ thuộc chữ ký, bản do ai build cũng nhập được.
+
+Chỉ cần lưu ý 2 việc:
+
+1. **Sao lưu Google Drive sẽ báo lỗi 10** cho tới khi SHA-1 của máy bạn được khai báo: gửi SHA-1 (lệnh ở dưới)
+   cho chủ project Google Cloud để thêm vào OAuth client (thêm nhiều mã được), hoặc tự tạo project riêng.
+   Không dùng Drive thì bỏ qua.
+2. **Tự sao lưu file `debug.keystore` của mình.** Cài lại Windows hay đổi máy mà mất file này thì bản build
+   sau không cài đè được nữa. Khi đó: xuất dữ liệu ra file → gỡ app → cài bản mới → nhập lại.
+
+### Lấy mã SHA-1 cho Google Drive
 
 Nếu không muốn dùng chung khóa mà vẫn cần sao lưu Drive: lấy SHA-1 của máy mình bằng lệnh dưới, rồi nhờ
 chủ project Google Cloud thêm vào OAuth client Android (hoặc tự tạo project riêng theo
