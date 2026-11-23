@@ -4,6 +4,7 @@ import '../../core/constants/categories.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../data/models/fixed_expense.dart';
+import '../../core/utils/recurrence.dart';
 import '../../logic/category/category_cubit.dart';
 
 /// Thẻ chi tiêu cố định — nhấn để thanh toán nhanh.
@@ -28,6 +29,8 @@ class FixedExpenseCard extends StatelessWidget {
     context.watchCategories();
     final category = getCategoryById(template.categoryId);
     final theme = Theme.of(context);
+    final isPending =
+        Recurrence.pendingPeriod(template, DateTime.now()) != null;
 
     return SizedBox(
       width: width ?? 170,
@@ -49,19 +52,30 @@ class FixedExpenseCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Icon ──
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: category.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    category.icon,
-                    color: category.color,
-                    size: 22,
-                  ),
+                // ── Icon + hạn ──
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: category.color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        category.icon,
+                        color: category.color,
+                        size: 22,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (template.dueDay != null)
+                      _DueBadge(
+                        text: isPending ? 'Chờ xác nhận' : 'Ngày ${template.dueDay}',
+                        color: isPending ? AppTheme.expenseRed : theme.colorScheme.onSurfaceVariant,
+                      ),
+                  ],
                 ),
 
                 const Spacer(),
@@ -94,6 +108,28 @@ class FixedExpenseCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DueBadge extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _DueBadge({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
       ),
     );
   }

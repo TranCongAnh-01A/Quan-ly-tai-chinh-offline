@@ -7,7 +7,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_input_formatter.dart';
 import '../../../../data/models/fixed_expense.dart';
 import '../../../../logic/fixed_expense/fixed_expense_cubit.dart';
+import '../../../../core/constants/wallets.dart';
+import '../../../../core/utils/recurrence.dart';
+import '../../../../services/reminder_service.dart';
 import '../../../widgets/category_picker.dart';
+import '../../../widgets/wallet_picker.dart';
 
 /// Bottom Sheet thêm/sửa template chi tiêu cố định.
 ///
@@ -28,6 +32,12 @@ class _TemplateSheetState extends State<TemplateSheet> {
   final _amountController = TextEditingController();
   String _selectedCategory = 'bills';
   bool _isSaving = false;
+
+  /// Lặp hằng tháng vào ngày [_dueDay].
+  bool _recurring = false;
+  int _dueDay = DateTime.now().day;
+  bool _remind = true;
+  String _walletKey = defaultWalletKey();
   
   bool _showTitleError = false;
   bool _showAmountError = false;
@@ -44,6 +54,13 @@ class _TemplateSheetState extends State<TemplateSheet> {
       _titleController.text = t.title;
       _amountController.text = NumberFormat('#,###', 'vi_VN').format(t.amount.round());
       _selectedCategory = t.categoryId;
+      _recurring = t.dueDay != null;
+      _dueDay = t.dueDay ?? _dueDay;
+      _remind = t.remind;
+      final w = t.walletKey;
+      if (w != null && WalletRegistry.all.any((x) => x.key == w)) {
+        _walletKey = w;
+      }
     }
   }
 
@@ -167,7 +184,61 @@ class _TemplateSheetState extends State<TemplateSheet> {
               selectedCategoryId: _selectedCategory,
               onSelected: (id) => setState(() => _selectedCategory = id),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+
+            // ── Ví mặc định ──
+            Text(
+              'Trả từ ví (mặc định)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            WalletPicker(
+              selectedKey: _walletKey,
+              onSelected: (k) => setState(() => _walletKey = k),
+            ),
+            const SizedBox(height: 8),
+
+            // ── Lặp hằng tháng ──
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Lặp hằng tháng'),
+              subtitle: const Text(
+                'Tới hạn sẽ hiện ở Trang chủ chờ bạn xác nhận, chưa tự trừ tiền',
+              ),
+              value: _recurring,
+              onChanged: (v) => setState(() => _recurring = v),
+            ),
+            if (_recurring) ...[
+              DropdownButtonFormField<int>(
+                initialValue: _dueDay,
+                decoration: InputDecoration(
+                  labelText: 'Ngày đến hạn mỗi tháng',
+                  helperText: _dueDay > 28
+                      ? 'Tháng không có ngày $_dueDay thì hạn là ngày cuối tháng'
+                      : null,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                items: [
+                  for (var d = 1; d <= 31; d++)
+                    DropdownMenuItem(value: d, child: Text('Ngày $d')),
+                ],
+                onChanged: (v) => setState(() => _dueDay = v ?? _dueDay),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Thông báo nhắc'),
+                subtitle: Text(
+                  'Lúc ${ReminderService.remindHour}:00 sáng ngày đến hạn',
+                ),
+                value: _remind,
+                onChanged: (v) => setState(() => _remind = v),
+              ),
+            ],
+            const SizedBox(height: 12),
 
             // ── Nút lưu ──
             SizedBox(
@@ -230,13 +301,23 @@ class _TemplateSheetState extends State<TemplateSheet> {
     try {
       if (_isEditMode) {
         // Tạo object mới thay vì mutate trực tiếp Isar managed object
+        final old = widget.editTemplate!;
         final updated = FixedExpense()
-          ..id = widget.editTemplate!.id
+          ..id = old.id
           ..title = title
           ..amount = amount!
           ..categoryId = _selectedCategory
-          ..note = null
-          ..createdAt = widget.editTemplate!.createdAt;
+          ..note = old.note
+          ..createdAt = old.createdAt
+          ..dueDay = _recurring ? _dueDay : null
+          ..remind = _remind
+          ..walletKey = _walletKey
+          // Giữ kỳ đã xử lý; mới bật lặp thì bắt đầu như khoản mới tạo
+          ..lastHandledPeriod = !_recurring
+              ? null
+              : (old.dueDay != null && old.lastHandledPeriod != null
+                  ? old.lastHandledPeriod
+                  : Recurrence.initialHandledPeriod(_dueDay, DateTime.now()));
         await cubit.updateTemplate(updated);
       } else {
         await cubit.addTemplate(
@@ -244,7 +325,22 @@ class _TemplateSheetState extends State<TemplateSheet> {
           amount: amount!,
           categoryId: _selectedCategory,
           note: null,
+          dueDay: _recurring ? _dueDay : null,
+          remind: _remind,
+          walletKey: _walletKey,
         );
+      }
+
+      if (_recurring && _remind) {
+        final granted = await ReminderService.instance.requestPermission();
+        if (!granted && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+              'Chưa có quyền gửi thông báo. Khoản này vẫn hiện ở Trang chủ '
+              'khi tới hạn.',
+            ),
+          ));
+        }
       }
 
       if (mounted) Navigator.pop(context);

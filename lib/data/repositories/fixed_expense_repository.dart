@@ -34,25 +34,55 @@ class FixedExpenseRepository {
     return _db.fixedExpenses.where().sortByCreatedAt().findAll();
   }
 
-  /// Thực thi thanh toán — clone template thành Expense thật.
+  /// Xác nhận đã thanh toán — tạo Expense thật từ template.
   ///
-  /// Luồng:
-  ///   1. Nhận template FixedExpense
-  ///   2. Tạo Expense mới với date = bây giờ, isIncome = false
-  ///   3. Ghi vào Isar trong 1 transaction
-  ///   4. Isar watcher của ExpenseCubit tự động trigger reload
-  Future<void> executeFixedExpense(FixedExpense template, {FundingSource source = FundingSource.cash}) async {
+  /// Đây là cách DUY NHẤT để khoản cố định trừ tiền: app không bao giờ tự
+  /// trừ khi tới hạn, chỉ nhắc rồi đợi người dùng xác nhận.
+  ///
+  /// [period]: kỳ đang trả (khoản lặp hằng tháng). Ghi nhận cùng transaction
+  /// với giao dịch để không bao giờ có cảnh đã trừ tiền mà kỳ vẫn "chờ xác
+  /// nhận" (hoặc ngược lại).
+  /// [amount]: số tiền thực trả — hóa đơn điện nước mỗi tháng mỗi khác.
+  Future<void> executeFixedExpense(
+    FixedExpense template, {
+    required String walletKey,
+    int? period,
+    double? amount,
+    DateTime? date,
+  }) async {
+    final now = DateTime.now();
     final expense = Expense()
-      ..amount = template.amount
+      ..amount = amount ?? template.amount
       ..category = template.categoryId
-      ..date = DateTime.now()
+      ..date = date ?? now
       ..isIncome = false
       ..note = template.note ?? template.title
-      ..createdAt = DateTime.now()
+      ..createdAt = now
       ..isFixed = true
-      ..source = source;
+      ..walletKey = walletKey
+      ..source =
+          walletKey == cashWalletKey ? FundingSource.cash : FundingSource.bank;
 
-    await _db.writeTxn(() => _db.expenses.put(expense));
+    await _db.writeTxn(() async {
+      await _db.expenses.put(expense);
+      if (period != null) await _markHandled(template.id, period);
+    });
+  }
+
+  /// Bỏ qua 1 kỳ (VD tháng này không phải trả) — không tạo giao dịch.
+  Future<void> skipPeriod(FixedExpense template, int period) async {
+    await _db.writeTxn(() => _markHandled(template.id, period));
+  }
+
+  Future<void> _markHandled(int templateId, int period) async {
+    // Đọc lại bản mới nhất trong DB: object UI đang giữ có thể đã cũ
+    final fresh = await _db.fixedExpenses.get(templateId);
+    if (fresh == null) return;
+    final current = fresh.lastHandledPeriod;
+    if (current == null || period > current) {
+      fresh.lastHandledPeriod = period;
+      await _db.fixedExpenses.put(fresh);
+    }
   }
 
   /// Stream theo dõi thay đổi (khi thêm/xóa template).

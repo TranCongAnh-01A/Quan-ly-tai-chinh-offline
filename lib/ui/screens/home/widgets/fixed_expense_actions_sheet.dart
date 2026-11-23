@@ -4,10 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/constants/categories.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
-import '../../../../data/models/expense.dart' show FundingSource;
+import '../../../../core/utils/recurrence.dart';
 import '../../../../data/models/fixed_expense.dart';
 import '../../../../logic/fixed_expense/fixed_expense_cubit.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'confirm_payment_sheet.dart';
 import 'template_sheet.dart';
 
 /// Bottom sheet hành động khi nhấn vào chi tiêu cố định.
@@ -16,6 +16,7 @@ import 'template_sheet.dart';
 /// vào 1 sheet duy nhất thay vì tách tap/longpress riêng biệt.
 void showFixedExpenseActions(BuildContext context, FixedExpense template) {
   final category = getCategoryById(template.categoryId);
+  final pending = Recurrence.pendingPeriod(template, DateTime.now());
 
   showModalBottomSheet(
     context: context,
@@ -93,67 +94,25 @@ void showFixedExpenseActions(BuildContext context, FixedExpense template) {
             const SizedBox(height: 12),
             const Divider(),
 
-            // Xác nhận thanh toán (Tiền mặt)
+            // Xác nhận thanh toán — chọn ví + số tiền thực trả ở sheet riêng
             ListTile(
-              leading: Icon(
-                PhosphorIcons.wallet(PhosphorIconsStyle.fill),
+              leading: const Icon(
+                Icons.check_circle_outline,
                 color: AppTheme.incomeGreen,
               ),
-              title: const Text('Thanh toán bằng Tiền mặt'),
+              title: Text(
+                pending != null
+                    ? 'Xác nhận đã trả ${Recurrence.label(pending).toLowerCase()}'
+                    : 'Xác nhận thanh toán',
+              ),
               subtitle: Text(
-                'Ghi nhận ${formatVND(template.amount)} vào hôm nay',
+                template.dueDay == null
+                    ? 'Ghi nhận ${formatVND(template.amount)} vào hôm nay'
+                    : 'Trả sớm vẫn tính cho kỳ chưa xử lý gần nhất',
               ),
               onTap: () {
                 Navigator.pop(sheetContext);
-                context
-                    .read<FixedExpenseCubit>()
-                    .confirmFixedExpense(template, source: FundingSource.cash);
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '✅ Đã ghi nhận ${formatVND(template.amount)} từ Tiền mặt',
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    backgroundColor: AppTheme.incomeGreen,
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-
-            // Xác nhận thanh toán (Tài khoản)
-            ListTile(
-              leading: Icon(
-                PhosphorIcons.bank(PhosphorIconsStyle.fill),
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text('Thanh toán bằng Tài khoản'),
-              subtitle: Text(
-                'Ghi nhận ${formatVND(template.amount)} vào hôm nay',
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context
-                    .read<FixedExpenseCubit>()
-                    .confirmFixedExpense(template, source: FundingSource.bank);
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '✅ Đã ghi nhận ${formatVND(template.amount)} từ Tài khoản',
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
+                showConfirmPaymentSheet(context, template);
               },
             ),
 
@@ -164,7 +123,7 @@ void showFixedExpenseActions(BuildContext context, FixedExpense template) {
                 color: Theme.of(context).colorScheme.primary,
               ),
               title: const Text('Chỉnh sửa'),
-              subtitle: const Text('Thay đổi tên, số tiền, danh mục'),
+              subtitle: const Text('Thay đổi tên, số tiền, ngày đến hạn, nhắc nhở'),
               onTap: () {
                 Navigator.pop(sheetContext);
                 showTemplateSheet(context, editTemplate: template);

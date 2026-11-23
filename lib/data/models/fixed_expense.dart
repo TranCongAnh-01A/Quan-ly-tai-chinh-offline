@@ -28,4 +28,19 @@ class FixedExpense {
 
   /// Thời điểm tạo template
   late DateTime createdAt;
+
+  /// Ngày đến hạn hằng tháng (1–31). Null = không lặp, chỉ bấm trả tay như
+  /// trước. Tháng ngắn hơn (VD ngày 31 vào tháng 2) thì hạn là ngày cuối tháng.
+  int? dueDay;
+
+  /// Gửi thông báo nhắc vào ngày đến hạn.
+  bool remind = true;
+
+  /// Ví mặc định khi xác nhận thanh toán.
+  @Index()
+  String? walletKey;
+
+  /// Kỳ (năm*100 + tháng, VD 202611) gần nhất đã được xử lý: đã trả hoặc
+  /// người dùng chọn bỏ qua. Kỳ sau kỳ này mà đã tới hạn thì "chờ xác nhận".
+  int? lastHandledPeriod;
 }
