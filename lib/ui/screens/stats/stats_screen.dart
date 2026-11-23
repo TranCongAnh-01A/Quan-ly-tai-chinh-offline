@@ -7,6 +7,7 @@ import '../../../logic/stats/stats_state.dart';
 import '../../widgets/grouped_transaction_list.dart';
 import '../../widgets/expense_action_sheet.dart';
 
+import 'reports_screen.dart';
 import 'widgets/stats_sections.dart';
 
 /// Màn hình thống kê thu/chi theo tháng.
@@ -65,6 +66,13 @@ class _StatsScreenState extends State<StatsScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.insights_rounded),
+            tooltip: 'Báo cáo',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ReportsScreen()),
+            ),
+          ),
           // Nút chuyển đổi kiểu biểu đồ
           IconButton(
             icon: Icon(_isPieChart ? Icons.bar_chart_rounded : Icons.pie_chart_rounded),
