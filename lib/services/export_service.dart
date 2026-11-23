@@ -11,6 +11,9 @@ import '../data/models/budget.dart';
 import '../data/models/fixed_expense.dart';
 import '../data/models/journal.dart';
 import '../data/models/transaction_category.dart';
+import '../data/models/wallet.dart';
+import '../data/models/debt.dart';
+import '../data/models/savings_goal.dart';
 
 import '../core/utils/receipt_storage.dart';
 import '../ui/screens/auth/auth_wrapper.dart';
@@ -21,7 +24,9 @@ class ExportService {
   /// Phiên bản định dạng backup. Tăng lên khi cấu trúc thay đổi.
   ///   1: expenses, budgets, fixedExpenses, journals
   ///   2: thêm categories (danh mục tự tạo)
-  static const int backupFormatVersion = 2;
+  ///   3: thêm wallets, debts, savingsGoals; giao dịch có walletKey/
+  ///      toWalletKey/isDebt/debtId; khoản cố định có lịch lặp
+  static const int backupFormatVersion = 3;
 
   /// Dấu nhận dạng file backup của app.
   ///
@@ -42,6 +47,9 @@ class ExportService {
     final fixedExpenses = await _db.fixedExpenses.where().findAll();
     final journals = await _db.journals.where().findAll();
     final categories = await _db.transactionCategorys.where().findAll();
+    final wallets = await _db.wallets.where().findAll();
+    final debts = await _db.debts.where().findAll();
+    final goals = await _db.savingsGoals.where().findAll();
 
     final data = {
       // Metadata để phía import nhận diện và kiểm tra tính hợp lệ
@@ -60,6 +68,10 @@ class ExportService {
             'isTransfer': e.isTransfer,
             'source': e.source.index,
             'receiptImagePath': e.receiptImagePath,
+            'walletKey': e.walletKey,
+            'toWalletKey': e.toWalletKey,
+            'isDebt': e.isDebt,
+            'debtId': e.debtId,
           }).toList(),
       'budgets': budgets.map((b) => {
             'id': b.id,
@@ -77,6 +89,10 @@ class ExportService {
             // Thiếu trường này thì sau khi khôi phục thứ tự template bị đảo,
             // vì FixedExpenseRepository.getAll() sắp xếp theo createdAt
             'createdAt': f.createdAt.toIso8601String(),
+            'dueDay': f.dueDay,
+            'remind': f.remind,
+            'walletKey': f.walletKey,
+            'lastHandledPeriod': f.lastHandledPeriod,
           }).toList(),
       'journals': journals.map((j) => {
             'id': j.id,
@@ -85,6 +101,9 @@ class ExportService {
             'date': j.date.toIso8601String(),
           }).toList(),
       'categories': categories.map(categoryToJson).toList(),
+      'wallets': wallets.map(walletToJson).toList(),
+      'debts': debts.map(debtToJson).toList(),
+      'savingsGoals': goals.map(goalToJson).toList(),
     };
 
     return jsonEncode(data);
@@ -99,6 +118,46 @@ class ExportService {
         'sortOrder': c.sortOrder,
         'isDefault': c.isDefault,
         'isHidden': c.isHidden,
+      };
+
+  static Map<String, dynamic> walletToJson(Wallet w) => {
+        'key': w.key,
+        'name': w.name,
+        'iconKey': w.iconKey,
+        'colorValue': w.colorValue,
+        'initialBalance': w.initialBalance,
+        'sortOrder': w.sortOrder,
+        'isDefault': w.isDefault,
+        'isArchived': w.isArchived,
+      };
+
+  static Map<String, dynamic> debtToJson(Debt d) => {
+        'id': d.id,
+        'personName': d.personName,
+        'isLending': d.isLending,
+        'amount': d.amount,
+        'note': d.note,
+        'date': d.date.toIso8601String(),
+        'dueDate': d.dueDate?.toIso8601String(),
+        'createdAt': d.createdAt.toIso8601String(),
+      };
+
+  static Map<String, dynamic> goalToJson(SavingsGoal g) => {
+        'id': g.id,
+        'name': g.name,
+        'targetAmount': g.targetAmount,
+        'iconKey': g.iconKey,
+        'colorValue': g.colorValue,
+        'deadline': g.deadline?.toIso8601String(),
+        'createdAt': g.createdAt.toIso8601String(),
+        'isClosed': g.isClosed,
+        'entries': g.entries
+            .map((e) => {
+                  'amount': e.amount,
+                  'date': e.date?.toIso8601String(),
+                  'note': e.note,
+                })
+            .toList(),
       };
 
   /// Đóng gói toàn bộ dữ liệu + ảnh hóa đơn thành 1 file ZIP.
@@ -180,15 +239,19 @@ class ExportService {
     final fixedExpenses = await _db.fixedExpenses.where().findAll();
     final journals = await _db.journals.where().findAll();
     final categories = await _db.transactionCategorys.where().findAll();
+    final wallets = await _db.wallets.where().findAll();
+    final debts = await _db.debts.where().findAll();
+    final goals = await _db.savingsGoals.where().findAll();
 
     // 1. Tạo CSV cho Expenses
     final expBuffer = StringBuffer();
-    expBuffer.writeln('ID,Amount,Category,Note,Date,IsIncome,CreatedAt,IsFixed,IsTransfer,Source,ReceiptImagePath');
+    // Cột mới luôn thêm vào CUỐI để file cũ (ít cột hơn) vẫn đọc được
+    expBuffer.writeln('ID,Amount,Category,Note,Date,IsIncome,CreatedAt,IsFixed,IsTransfer,Source,ReceiptImagePath,WalletKey,ToWalletKey,IsDebt,DebtID');
     for (final e in expenses) {
       final note = _escapeCsvField(e.note);
       final category = _escapeCsvField(e.category);
       final receipt = _escapeCsvField(e.receiptImagePath);
-      expBuffer.writeln('${e.id},${e.amount},$category,$note,${e.date.toIso8601String()},${e.isIncome},${e.createdAt.toIso8601String()},${e.isFixed},${e.isTransfer},${e.source.index},$receipt');
+      expBuffer.writeln('${e.id},${e.amount},$category,$note,${e.date.toIso8601String()},${e.isIncome},${e.createdAt.toIso8601String()},${e.isFixed},${e.isTransfer},${e.source.index},$receipt,${_escapeCsvField(e.walletKey)},${_escapeCsvField(e.toWalletKey)},${e.isDebt},${e.debtId ?? ''}');
     }
 
     // 2. Tạo CSV cho Budgets
@@ -201,12 +264,12 @@ class ExportService {
 
     // 3. Tạo CSV cho Fixed Expenses
     final fixBuffer = StringBuffer();
-    fixBuffer.writeln('ID,Title,Amount,CategoryID,Note');
+    fixBuffer.writeln('ID,Title,Amount,CategoryID,Note,CreatedAt,DueDay,Remind,WalletKey,LastHandledPeriod');
     for (final f in fixedExpenses) {
       final title = _escapeCsvField(f.title);
       final note = _escapeCsvField(f.note);
       final categoryId = _escapeCsvField(f.categoryId);
-      fixBuffer.writeln('${f.id},$title,${f.amount},$categoryId,$note');
+      fixBuffer.writeln('${f.id},$title,${f.amount},$categoryId,$note,${f.createdAt.toIso8601String()},${f.dueDay ?? ''},${f.remind},${_escapeCsvField(f.walletKey)},${f.lastHandledPeriod ?? ''}');
     }
 
     // 4. Tạo CSV cho Journals
@@ -225,6 +288,24 @@ class ExportService {
       catBuffer.writeln('${_escapeCsvField(c.key)},${_escapeCsvField(c.name)},${_escapeCsvField(c.iconKey)},${c.colorValue},${c.isIncome},${c.sortOrder},${c.isDefault},${c.isHidden}');
     }
 
+    // 6. Ví, vay nợ, mục tiêu
+    final walBuffer = StringBuffer()
+      ..writeln('Key,Name,IconKey,ColorValue,InitialBalance,SortOrder,IsDefault,IsArchived');
+    for (final w in wallets) {
+      walBuffer.writeln('${_escapeCsvField(w.key)},${_escapeCsvField(w.name)},${_escapeCsvField(w.iconKey)},${w.colorValue},${w.initialBalance},${w.sortOrder},${w.isDefault},${w.isArchived}');
+    }
+    final debtBuffer = StringBuffer()
+      ..writeln('ID,PersonName,IsLending,Amount,Note,Date,DueDate,CreatedAt');
+    for (final d in debts) {
+      debtBuffer.writeln('${d.id},${_escapeCsvField(d.personName)},${d.isLending},${d.amount},${_escapeCsvField(d.note)},${d.date.toIso8601String()},${d.dueDate?.toIso8601String() ?? ''},${d.createdAt.toIso8601String()}');
+    }
+    final goalBuffer = StringBuffer()
+      ..writeln('ID,Name,TargetAmount,IconKey,ColorValue,Deadline,CreatedAt,IsClosed,EntriesJson');
+    for (final g in goals) {
+      final entries = jsonEncode(goalToJson(g)['entries']);
+      goalBuffer.writeln('${g.id},${_escapeCsvField(g.name)},${g.targetAmount},${_escapeCsvField(g.iconKey)},${g.colorValue},${g.deadline?.toIso8601String() ?? ''},${g.createdAt.toIso8601String()},${g.isClosed},${_escapeCsvField(entries)}');
+    }
+
     // Tạo file zip
     final archive = Archive();
     final expBytes = utf8.encode(expBuffer.toString());
@@ -238,6 +319,14 @@ class ExportService {
     archive.addFile(ArchiveFile('journals.csv', jrnBytes.length, jrnBytes));
     final catBytes = utf8.encode(catBuffer.toString());
     archive.addFile(ArchiveFile('categories.csv', catBytes.length, catBytes));
+    for (final entry in {
+      'wallets.csv': walBuffer,
+      'debts.csv': debtBuffer,
+      'savings_goals.csv': goalBuffer,
+    }.entries) {
+      final bytes = utf8.encode(entry.value.toString());
+      archive.addFile(ArchiveFile(entry.key, bytes.length, bytes));
+    }
 
     final zipData = ZipEncoder().encode(archive);
     

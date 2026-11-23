@@ -143,6 +143,18 @@ flowchart TD
 
 ---
 
+## 4b. Ví, Khoản Cố Định, Vay Nợ, Mục Tiêu
+
+**Ví (`Wallet`)** — thay cho cặp cố định Tiền mặt/Tài khoản. Hai ví mặc định có mã `cash`, `bank` (trùng `FundingSource` cũ). Giao dịch trỏ ví bằng `walletKey` / `toWalletKey` (chuyển tiền); giao dịch đời cũ chưa có `walletKey` được suy ra từ `source` lúc đọc (`ExpenseWallet.effectiveWalletKey`), không migrate. Số dư ví = số dư ban đầu + dòng tiền (`computeWalletBalances`). Ví đã có giao dịch chỉ đóng được, không xóa.
+
+**Khoản cố định lặp hằng tháng** — `FixedExpense.dueDay` (1–31, tháng ngắn thì là ngày cuối tháng) và `lastHandledPeriod` (năm*100+tháng đã trả/bỏ qua). Tới hạn thì hiện ở khối "Chờ xác nhận" trên Trang chủ và gửi thông báo lúc 8:00 (`ReminderService`, flutter_local_notifications). **App không bao giờ tự trừ tiền**: chỉ khi người dùng bấm xác nhận mới tạo `Expense` (cùng transaction với việc đánh dấu kỳ). Bỏ lỡ nhiều kỳ thì xử lý từng kỳ, cũ nhất trước. Logic kỳ hạn nằm trong `Recurrence` (hàm thuần, có test).
+
+**Vay / nợ (`Debt`)** — dòng tiền thật ghi bằng `Expense` có `isDebt = true`, `debtId`: đổi số dư ví nhưng **không** tính vào thu/chi, thống kê, hạn mức (`countsAsIncomeOrExpense`). Còn nợ = gốc − tổng dòng trả (dòng ngược chiều lúc phát sinh).
+
+**Mục tiêu tiết kiệm (`SavingsGoal`)** — phong bì ảo: góp/rút (`GoalEntry` embedded) chỉ ghi tiến độ, không trừ tiền ví.
+
+Backup JSON version 3 có thêm `wallets`, `debts`, `savingsGoals`; CSV zip thêm `wallets.csv`, `debts.csv`, `savings_goals.csv` và cột mới ở cuối `expenses.csv`, `fixed_expenses.csv`.
+
 ## 5. Danh Mục Thu Chi
 
 Danh mục lưu trong Isar (collection `TransactionCategory`). Người dùng thêm, sửa tên/icon/màu, ẩn, sắp xếp và xóa danh mục ở **Cài đặt → Danh mục**, hoặc tạo nhanh bằng chip "Thêm" trong bộ chọn danh mục.

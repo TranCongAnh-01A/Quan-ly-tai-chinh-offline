@@ -15,6 +15,10 @@ import '../data/models/fixed_expense.dart';
 import '../data/models/journal.dart';
 import '../data/models/transaction_category.dart';
 import '../data/repositories/category_repository.dart';
+import '../data/models/wallet.dart';
+import '../data/models/debt.dart';
+import '../data/models/savings_goal.dart';
+import '../data/repositories/wallet_repository.dart';
 import '../core/utils/receipt_storage.dart';
 import '../ui/screens/auth/auth_wrapper.dart';
 import 'export_service.dart';
@@ -55,7 +59,9 @@ class ImportService {
     final bCount = await _db.budgets.count();
     final fCount = await _db.fixedExpenses.count();
     final jCount = await _db.journals.count();
-    return (eCount + bCount + fCount + jCount) > 0;
+    final dCount = await _db.debts.count();
+    final gCount = await _db.savingsGoals.count();
+    return (eCount + bCount + fCount + jCount + dCount + gCount) > 0;
   }
 
   double _parseDouble(dynamic value) {
@@ -246,6 +252,137 @@ class ImportService {
   static DateTime? backupCreatedAt(Map<String, dynamic> data) =>
       DateTime.tryParse(data['exportedAt']?.toString() ?? '');
 
+  int? _parseNullableInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString());
+  }
+
+  /// Ngày đến hạn hợp lệ 1–31, ngoài khoảng đó coi như không lặp.
+  int? _parseDueDay(dynamic value) {
+    final day = _parseNullableInt(value);
+    return (day != null && day >= 1 && day <= 31) ? day : null;
+  }
+
+  DateTime? _parseDate(dynamic value) =>
+      value == null ? null : DateTime.tryParse(value.toString());
+
+  static List<Map<dynamic, dynamic>> _listOf(dynamic value) =>
+      value is List ? value.whereType<Map>().toList() : const [];
+
+  @visibleForTesting
+  Wallet? walletFromJson(Map<dynamic, dynamic> item) {
+    final key = _parseNullableString(item['key']);
+    final name = _parseNullableString(item['name']);
+    if (key == null || name == null) return null;
+    return Wallet()
+      ..key = key
+      ..name = name
+      ..iconKey = _parseNullableString(item['iconKey']) ?? 'wallet'
+      ..colorValue = _parseInt(item['colorValue'], 0xFF94A3B8)
+      ..initialBalance = _parseDouble(item['initialBalance'])
+      ..sortOrder = _parseInt(item['sortOrder'], 0)
+      ..isDefault = _parseBool(item['isDefault'])
+      ..isArchived = _parseBool(item['isArchived']);
+  }
+
+  @visibleForTesting
+  Wallet? walletFromCsvRow(List<dynamic> row) {
+    if (row.length < 2) return null;
+    dynamic at(int i) => row.length > i ? row[i] : null;
+    return walletFromJson({
+      'key': at(0),
+      'name': at(1),
+      'iconKey': at(2),
+      'colorValue': at(3),
+      'initialBalance': at(4),
+      'sortOrder': at(5),
+      'isDefault': at(6),
+      'isArchived': at(7),
+    });
+  }
+
+  @visibleForTesting
+  Debt? debtFromJson(Map<dynamic, dynamic> item) {
+    final id = _parseNullableInt(item['id']);
+    final name = _parseNullableString(item['personName']);
+    final date = _parseDate(item['date']);
+    // Không có id thì các dòng tiền (debtId) không còn trỏ về được
+    if (id == null || name == null) return null;
+    return Debt()
+      ..id = id
+      ..personName = name
+      ..isLending = _parseBool(item['isLending'])
+      ..amount = _parseDouble(item['amount'])
+      ..note = _parseNullableString(item['note'])
+      ..date = date ?? DateTime.now()
+      ..dueDate = _parseDate(item['dueDate'])
+      ..createdAt = _parseDate(item['createdAt']) ?? date ?? DateTime.now();
+  }
+
+  @visibleForTesting
+  Debt? debtFromCsvRow(List<dynamic> row) {
+    if (row.length < 4) return null;
+    dynamic at(int i) => row.length > i ? row[i] : null;
+    return debtFromJson({
+      'id': at(0),
+      'personName': at(1),
+      'isLending': at(2),
+      'amount': at(3),
+      'note': at(4),
+      'date': at(5),
+      'dueDate': _parseNullableString(at(6)),
+      'createdAt': at(7),
+    });
+  }
+
+  @visibleForTesting
+  SavingsGoal? goalFromJson(Map<dynamic, dynamic> item) {
+    final name = _parseNullableString(item['name']);
+    if (name == null) return null;
+    final id = _parseNullableInt(item['id']);
+    return SavingsGoal()
+      ..id = id ?? Isar.autoIncrement
+      ..name = name
+      ..targetAmount = _parseDouble(item['targetAmount'])
+      ..iconKey = _parseNullableString(item['iconKey']) ?? 'savings'
+      ..colorValue = _parseInt(item['colorValue'], 0xFF34D399)
+      ..deadline = _parseDate(item['deadline'])
+      ..createdAt = _parseDate(item['createdAt']) ?? DateTime.now()
+      ..isClosed = _parseBool(item['isClosed'])
+      ..entries = _listOf(item['entries'])
+          .map((e) => GoalEntry()
+            ..amount = _parseDouble(e['amount'])
+            ..date = _parseDate(e['date'])
+            ..note = _parseNullableString(e['note']))
+          .toList();
+  }
+
+  @visibleForTesting
+  SavingsGoal? goalFromCsvRow(List<dynamic> row) {
+    if (row.length < 3) return null;
+    dynamic at(int i) => row.length > i ? row[i] : null;
+    dynamic entries;
+    try {
+      final raw = _parseNullableString(at(8));
+      entries = raw == null ? const [] : jsonDecode(raw);
+    } catch (_) {
+      entries = const [];
+    }
+    return goalFromJson({
+      'id': at(0),
+      'name': at(1),
+      'targetAmount': at(2),
+      'iconKey': at(3),
+      'colorValue': at(4),
+      'deadline': _parseNullableString(at(5)),
+      'createdAt': at(6),
+      'isClosed': at(7),
+      'entries': entries,
+    });
+  }
+
   /// Map 1 phần tử `categories` trong backup JSON. Null nếu thiếu key/tên.
   @visibleForTesting
   TransactionCategory? categoryFromJson(Map<dynamic, dynamic> item) {
@@ -307,7 +444,11 @@ class ImportService {
           ? FundingSource.values[sourceIndex]
           : FundingSource.cash
       ..receiptImagePath =
-          row.length > 10 ? _normalizeReceiptPath(row[10]) : null;
+          row.length > 10 ? _normalizeReceiptPath(row[10]) : null
+      ..walletKey = row.length > 11 ? _parseNullableString(row[11]) : null
+      ..toWalletKey = row.length > 12 ? _parseNullableString(row[12]) : null
+      ..isDebt = row.length > 13 ? _parseBool(row[13]) : false
+      ..debtId = row.length > 14 ? _parseNullableInt(row[14]) : null;
   }
 
   /// Khôi phục từ gói backup .zip (dữ liệu + ảnh hóa đơn).
@@ -407,7 +548,11 @@ class ImportService {
                     : FundingSource.cash;
               })()
               ..receiptImagePath =
-                  _normalizeReceiptPath(item['receiptImagePath']);
+                  _normalizeReceiptPath(item['receiptImagePath'])
+              ..walletKey = _parseNullableString(item['walletKey'])
+              ..toWalletKey = _parseNullableString(item['toWalletKey'])
+              ..isDebt = _parseBool(item['isDebt'])
+              ..debtId = _parseNullableInt(item['debtId']);
             await _db.expenses.put(e);
           }
         }
@@ -436,7 +581,12 @@ class ImportService {
               ..note = item['note']?.toString()
               ..createdAt =
                   DateTime.tryParse(item['createdAt']?.toString() ?? '') ??
-                      DateTime.now();
+                      DateTime.now()
+              ..dueDay = _parseDueDay(item['dueDay'])
+              // Backup cũ không có trường này → mặc định bật nhắc như khoản mới
+              ..remind = item['remind'] == null ? true : _parseBool(item['remind'])
+              ..walletKey = _parseNullableString(item['walletKey'])
+              ..lastHandledPeriod = _parseNullableInt(item['lastHandledPeriod']);
             await _db.fixedExpenses.put(f);
           }
         }
@@ -461,9 +611,23 @@ class ImportService {
           }
         }
 
-        // Backup đời cũ không có danh mục → seed mặc định + tạo lại danh mục
-        // mà giao dịch đang trỏ tới
+        for (final item in _listOf(data['wallets'])) {
+          final w = walletFromJson(item);
+          if (w != null) await _db.wallets.putByKey(w);
+        }
+        for (final item in _listOf(data['debts'])) {
+          final d = debtFromJson(item);
+          if (d != null) await _db.debts.put(d);
+        }
+        for (final item in _listOf(data['savingsGoals'])) {
+          final g = goalFromJson(item);
+          if (g != null) await _db.savingsGoals.put(g);
+        }
+
+        // Backup đời cũ không có danh mục/ví → seed mặc định + tạo lại danh
+        // mục/ví mà giao dịch đang trỏ tới
         await CategoryRepository.repairInTxn(_db);
+        await WalletRepository.repairInTxn(_db);
       });
       return true;
     } catch (e) {
@@ -579,7 +743,15 @@ class ImportService {
                   ..amount = _parseDouble(row[2])
                   ..categoryId = row[3].toString().isEmpty ? 'bills' : row[3].toString()
                   ..note = _parseNullableString(row[4])
-                  ..createdAt = DateTime.now();
+                  ..createdAt = row.length > 5
+                      ? (DateTime.tryParse(row[5].toString()) ?? DateTime.now())
+                      : DateTime.now()
+                  ..dueDay = row.length > 6 ? _parseDueDay(row[6]) : null
+                  ..remind = row.length > 7 ? _parseBool(row[7]) : true
+                  ..walletKey =
+                      row.length > 8 ? _parseNullableString(row[8]) : null
+                  ..lastHandledPeriod =
+                      row.length > 9 ? _parseNullableInt(row[9]) : null;
                 await _db.fixedExpenses.put(f);
               }
             } else if (filename == 'journals.csv') {
@@ -593,6 +765,21 @@ class ImportService {
                   ..date = DateTime.tryParse(row[3].toString()) ?? DateTime.now();
                 await _db.journals.put(j);
               }
+            } else if (filename == 'wallets.csv') {
+              for (int i = 1; i < csvRows.length; i++) {
+                final w = walletFromCsvRow(csvRows[i]);
+                if (w != null) await _db.wallets.putByKey(w);
+              }
+            } else if (filename == 'debts.csv') {
+              for (int i = 1; i < csvRows.length; i++) {
+                final d = debtFromCsvRow(csvRows[i]);
+                if (d != null) await _db.debts.put(d);
+              }
+            } else if (filename == 'savings_goals.csv') {
+              for (int i = 1; i < csvRows.length; i++) {
+                final g = goalFromCsvRow(csvRows[i]);
+                if (g != null) await _db.savingsGoals.put(g);
+              }
             } else if (filename == 'categories.csv') {
               for (int i = 1; i < csvRows.length; i++) {
                 final c = categoryFromCsvRow(csvRows[i]);
@@ -603,6 +790,7 @@ class ImportService {
         }
 
         await CategoryRepository.repairInTxn(_db);
+        await WalletRepository.repairInTxn(_db);
       });
       return true;
     } catch (e) {

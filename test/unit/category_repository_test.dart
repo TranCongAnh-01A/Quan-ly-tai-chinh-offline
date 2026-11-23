@@ -8,8 +8,6 @@ import 'package:mone_jour/core/constants/categories.dart';
 import 'package:mone_jour/data/models/budget.dart';
 import 'package:mone_jour/data/models/expense.dart';
 import 'package:mone_jour/data/models/fixed_expense.dart';
-import 'package:mone_jour/data/models/journal.dart';
-import 'package:mone_jour/data/models/transaction_category.dart';
 import 'package:mone_jour/data/repositories/category_repository.dart';
 import 'package:mone_jour/services/database_service.dart';
 import 'package:mone_jour/services/export_service.dart';
@@ -70,13 +68,7 @@ void main() {
     if (skipReason != null) return;
     dir = await Directory.systemTemp.createTemp('monejour_category_test');
     isar = await Isar.open(
-      [
-        ExpenseSchema,
-        JournalSchema,
-        FixedExpenseSchema,
-        BudgetSchema,
-        TransactionCategorySchema,
-      ],
+      DatabaseService.schemas,
       directory: dir.path,
       name: 'test_${DateTime.now().microsecondsSinceEpoch}',
     );
