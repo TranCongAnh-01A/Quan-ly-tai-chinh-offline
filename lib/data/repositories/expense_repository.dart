@@ -80,7 +80,7 @@ class ExpenseRepository {
         .isIncomeEqualTo(false)
         .findAll();
 
-    return expenses.where((e) => !e.isTransfer).fold<double>(0.0, (sum, e) => sum + e.amount);
+    return expenses.where((e) => e.countsAsIncomeOrExpense).fold<double>(0.0, (sum, e) => sum + e.amount);
   }
 
   /// Tổng thu nhập trong khoảng thời gian.
@@ -91,7 +91,7 @@ class ExpenseRepository {
         .isIncomeEqualTo(true)
         .findAll();
 
-    return incomes.where((e) => !e.isTransfer).fold<double>(0.0, (sum, e) => sum + e.amount);
+    return incomes.where((e) => e.countsAsIncomeOrExpense).fold<double>(0.0, (sum, e) => sum + e.amount);
   }
 
   /// Thống kê chi tiêu theo danh mục (cho biểu đồ tròn).
@@ -106,7 +106,7 @@ class ExpenseRepository {
         .findAll();
 
     final result = <String, double>{};
-    for (final e in expenses.where((e) => !e.isTransfer)) {
+    for (final e in expenses.where((e) => e.countsAsIncomeOrExpense)) {
       result[e.category] = (result[e.category] ?? 0) + e.amount;
     }
     return result;
@@ -130,7 +130,7 @@ class ExpenseRepository {
         .categoryEqualTo(categoryId)
         .findAll();
 
-    return expenses.where((e) => !e.isTransfer).fold<double>(0.0, (sum, e) => sum + e.amount);
+    return expenses.where((e) => e.countsAsIncomeOrExpense).fold<double>(0.0, (sum, e) => sum + e.amount);
   }
 
   /// Stream theo dõi thay đổi (trigger rebuild UI khi data thay đổi).

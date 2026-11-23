@@ -4,7 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/utils/receipt_storage.dart';
 import '../../data/models/expense.dart';
+import '../../core/constants/wallets.dart';
+import '../../core/utils/wallet_balance.dart';
 import '../../data/repositories/expense_repository.dart';
+import '../../data/repositories/wallet_repository.dart';
 import 'expense_state.dart';
 
 /// Cubit quản lý state cho tính năng Chi tiêu.
@@ -15,19 +18,35 @@ import 'expense_state.dart';
 ///   3. watchChanges() → stream Isar → auto-refresh khi data thay đổi
 class ExpenseCubit extends Cubit<ExpenseState> {
   final ExpenseRepository _repository;
+  final WalletRepository? _walletRepository;
   StreamSubscription? _watchSubscription;
+  StreamSubscription? _walletWatch;
 
   /// Tháng đang hiển thị (mặc định = tháng hiện tại)
   DateTime _selectedMonth = DateTime.now();
 
-  ExpenseCubit({ExpenseRepository? repository})
-      : _repository = repository ?? ExpenseRepository(),
+  /// [walletRepository] null (trong test) thì lấy danh sách ví từ
+  /// WalletRegistry và không theo dõi thay đổi ví.
+  ExpenseCubit({
+    ExpenseRepository? repository,
+    WalletRepository? walletRepository,
+  })  : _repository = repository ?? ExpenseRepository(),
+        _walletRepository = walletRepository,
         super(const ExpenseLoading()) {
     // Bắt đầu theo dõi thay đổi từ Isar
     _watchSubscription = _repository.watchChanges().listen((_) {
       _reload();
     });
+    // Đổi số dư ban đầu của ví thì số dư cũng phải tính lại
+    _walletWatch = _walletRepository?.watchChanges().listen((_) {
+      _reload();
+    });
   }
+
+  Future<List<WalletInfo>> _loadWallets() async =>
+      _walletRepository != null
+          ? await _walletRepository.getAll()
+          : WalletRegistry.all;
 
   /// Tải chi tiêu theo tháng được chọn.
   Future<void> loadMonth([DateTime? month]) async {
@@ -44,63 +63,46 @@ class ExpenseCubit extends Cubit<ExpenseState> {
       // duyệt 1 lượt tính mọi con số. Trước đây chỗ này chạy 6 truy vấn (2 lần
       // quét toàn bộ lịch sử + 4 truy vấn tổng), lặp lại sau MỖI lần ghi DB.
       final allUpToEnd = await _repository.getByDateRange(pastStart, end);
+      final wallets = await _loadWallets();
 
       final expenses = <Expense>[];
       double totalExpense = 0;
       double totalIncome = 0;
-      double pastIncome = 0;
-      double pastExpense = 0;
-      double totalCash = 0;
-      double totalBank = 0;
+      double carriedOver =
+          wallets.fold(0.0, (sum, w) => sum + w.initialBalance);
 
       for (final e in allUpToEnd) {
         // Query đã giới hạn <= end, nên chỉ cần so với mốc đầu tháng
         final isInSelectedMonth = !e.date.isBefore(start);
         if (isInSelectedMonth) expenses.add(e);
 
-        if (e.isTransfer) {
-          // Chuyển tiền nội bộ: đổi chỗ giữa 2 quỹ, không phải thu hay chi
-          if (e.source == FundingSource.cash) {
-            totalCash -= e.amount;
-            totalBank += e.amount;
-          } else {
-            totalBank -= e.amount;
-            totalCash += e.amount;
-          }
+        // Chuyển tiền nội bộ: đổi chỗ giữa 2 ví, tổng tài sản không đổi
+        if (e.isTransfer) continue;
+
+        final signedAmount = e.isIncome ? e.amount : -e.amount;
+        if (!isInSelectedMonth) {
+          carriedOver += signedAmount;
           continue;
         }
 
-        final signedAmount = e.isIncome ? e.amount : -e.amount;
-        if (e.source == FundingSource.cash) {
-          totalCash += signedAmount;
-        } else {
-          totalBank += signedAmount;
-        }
+        // Vay/trả nợ làm đổi số dư nhưng không phải thu hay chi
+        if (e.isDebt) continue;
 
-        if (isInSelectedMonth) {
-          if (e.isIncome) {
-            totalIncome += e.amount;
-          } else {
-            totalExpense += e.amount;
-          }
+        if (e.isIncome) {
+          totalIncome += e.amount;
         } else {
-          if (e.isIncome) {
-            pastIncome += e.amount;
-          } else {
-            pastExpense += e.amount;
-          }
+          totalExpense += e.amount;
         }
       }
 
-      final carriedOverBalance = pastIncome - pastExpense;
+      final balances = computeWalletBalances(allUpToEnd, wallets);
 
       emit(ExpenseLoaded(
         expenses: expenses,
         totalExpense: totalExpense,
         totalIncome: totalIncome,
-        totalCash: totalCash,
-        totalBank: totalBank,
-        carriedOverBalance: carriedOverBalance,
+        walletBalances: balances,
+        carriedOverBalance: carriedOver,
         selectedMonth: _selectedMonth,
       ));
     } catch (e) {
@@ -128,6 +130,8 @@ class ExpenseCubit extends Cubit<ExpenseState> {
     required bool isIncome,
     bool isTransfer = false,
     FundingSource source = FundingSource.cash,
+    String? walletKey,
+    String? toWalletKey,
     String? receiptImagePath,
     String? note,
   }) async {
@@ -138,6 +142,8 @@ class ExpenseCubit extends Cubit<ExpenseState> {
       ..isIncome = isIncome
       ..isTransfer = isTransfer
       ..source = source
+      ..walletKey = walletKey
+      ..toWalletKey = isTransfer ? toWalletKey : null
       ..receiptImagePath = receiptImagePath
       ..note = note
       ..createdAt = DateTime.now();
@@ -173,6 +179,7 @@ class ExpenseCubit extends Cubit<ExpenseState> {
   @override
   Future<void> close() {
     _watchSubscription?.cancel();
+    _walletWatch?.cancel();
     return super.close();
   }
 }

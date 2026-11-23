@@ -7,6 +7,8 @@ import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/expense_grouper.dart';
 import '../../data/models/expense.dart';
 import '../../logic/category/category_cubit.dart';
+import '../../logic/wallet/wallet_cubit.dart';
+import '../../core/constants/wallets.dart';
 
 /// Widget hiển thị lịch sử giao dịch gộp nhóm theo ngày.
 ///
@@ -109,7 +111,7 @@ class _DayGroup extends StatelessWidget {
     final theme = Theme.of(context);
     // Chỉ tổng chi tiêu, bỏ qua thu nhập và chuyển khoản
     final dayExpenseTotal = expenses
-        .where((e) => !e.isIncome && !e.isTransfer)
+        .where((e) => !e.isIncome && e.countsAsIncomeOrExpense)
         .fold<double>(0.0, (sum, e) => sum + e.amount);
 
     return Padding(
@@ -198,9 +200,13 @@ class _TransactionItem extends StatelessWidget {
     final theme = Theme.of(context);
     final category = getCategoryById(expense.category);
     final isTransfer = expense.isTransfer;
-    final categoryName = isTransfer 
-        ? (expense.source == FundingSource.cash ? 'Nạp tiền vào tài khoản' : 'Rút tiền mặt') 
-        : (expense.isIncome ? 'Thu nhập' : category.name);
+    context.watchWallets();
+    final categoryName = isTransfer
+        ? '${getWalletByKey(expense.effectiveWalletKey).name} → '
+            '${getWalletByKey(expense.effectiveToWalletKey!).name}'
+        : (expense.isDebt ? (expense.note ?? 'Vay / nợ') : category.name);
+    // Dòng vay nợ dùng ghi chú làm tiêu đề, không lặp lại ở dòng phụ
+    final subtitle = expense.isDebt ? null : expense.note;
     final amountColor = isTransfer 
         ? theme.colorScheme.primary 
         : (expense.isIncome ? AppTheme.incomeGreen : AppTheme.expenseRed);
@@ -219,14 +225,14 @@ class _TransactionItem extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: isTransfer 
+                color: (isTransfer || expense.isDebt)
                     ? theme.colorScheme.primary.withValues(alpha: 0.12)
                     : category.color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                isTransfer ? PhosphorIcons.arrowsLeftRight(PhosphorIconsStyle.fill) : category.icon,
-                color: isTransfer ? theme.colorScheme.primary : category.color,
+                isTransfer ? PhosphorIcons.arrowsLeftRight(PhosphorIconsStyle.fill) : (expense.isDebt ? Icons.handshake : category.icon),
+                color: (isTransfer || expense.isDebt) ? theme.colorScheme.primary : category.color,
                 size: 20,
               ),
             ),
@@ -247,10 +253,10 @@ class _TransactionItem extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (expense.note != null && expense.note!.isNotEmpty) ...[
+                  if (subtitle != null && subtitle.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      expense.note!,
+                      subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12,
@@ -265,15 +271,19 @@ class _TransactionItem extends StatelessWidget {
 
             const SizedBox(width: 8),
 
-            // ── Icons phụ (Bank/Receipt) ──
-            if (expense.source == FundingSource.bank || expense.receiptImagePath != null) ...[
+            // ── Icons phụ (Ví/Receipt) ──
+            // Chỉ hiện icon ví khi có nhiều hơn 1 ví đang dùng — 1 ví thì thừa
+            if ((!isTransfer && WalletRegistry.active.length > 1) || expense.receiptImagePath != null) ...[
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (expense.source == FundingSource.bank)
+                  if (!isTransfer && WalletRegistry.active.length > 1)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: Icon(PhosphorIcons.bank(PhosphorIconsStyle.fill), size: 14, color: theme.colorScheme.onSurfaceVariant),
+                      child: Tooltip(
+                        message: getWalletByKey(expense.effectiveWalletKey).name,
+                        child: Icon(getWalletByKey(expense.effectiveWalletKey).icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                      ),
                     ),
                   if (expense.receiptImagePath != null)
                     Padding(

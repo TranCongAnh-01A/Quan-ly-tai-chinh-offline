@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:mone_jour/core/constants/wallets.dart';
 import 'package:mone_jour/data/models/expense.dart';
 import 'package:mone_jour/data/repositories/expense_repository.dart';
 import 'package:mone_jour/logic/expense/expense_cubit.dart';
@@ -146,8 +148,8 @@ void main() {
     await Future.delayed(Duration.zero);
 
     final loaded = cubit.state as ExpenseLoaded;
-    expect(loaded.totalBank, 1000000.0);
-    expect(loaded.totalCash, 300000.0);
+    expect(loaded.balanceOf('bank'), 1000000.0);
+    expect(loaded.balanceOf('cash'), 300000.0);
   });
 
   test('loadMonth() chuyen tien noi bo doi cho 2 quy, khong tinh vao thu chi', () async {
@@ -162,10 +164,52 @@ void main() {
     await Future.delayed(Duration.zero);
 
     final loaded = cubit.state as ExpenseLoaded;
-    expect(loaded.totalCash, 600000.0);
-    expect(loaded.totalBank, 400000.0);
+    expect(loaded.balanceOf('cash'), 600000.0);
+    expect(loaded.balanceOf('bank'), 400000.0);
     expect(loaded.totalIncome, 1000000.0);
     expect(loaded.totalExpense, 0.0);
+  });
+
+  test('loadMonth() dong tien vay no doi so du nhung khong tinh vao thu chi', () async {
+    stubLoadMonth(expenses: [
+      makeExpense(id: 1, amount: 1000000, date: DateTime(2026, 8, 1), isIncome: true),
+      // Cho vay 300k bang tien mat
+      makeExpense(id: 2, amount: 300000, date: DateTime(2026, 8, 2))..isDebt = true,
+    ]);
+    cubit = ExpenseCubit(repository: mockRepo);
+
+    await cubit.loadMonth(DateTime(2026, 8));
+    final loaded = cubit.state as ExpenseLoaded;
+    expect(loaded.totalExpense, 0.0);
+    expect(loaded.totalIncome, 1000000.0);
+    expect(loaded.balanceOf('cash'), 700000.0);
+    expect(loaded.balance, 700000.0);
+  });
+
+  test('loadMonth() cong so du ban dau cua vi vao tong tai san', () async {
+    WalletRegistry.replaceAll([
+      ...defaultWallets,
+      const WalletInfo(
+        key: 'w_momo',
+        name: 'Momo',
+        icon: Icons.wallet,
+        iconKey: 'ewallet',
+        color: Color(0xFF000000),
+        initialBalance: 2000000,
+      ),
+    ]);
+    addTearDown(WalletRegistry.reset);
+    stubLoadMonth(expenses: [
+      makeExpense(id: 1, amount: 50000, date: DateTime(2026, 7, 20))..walletKey = 'w_momo',
+      makeExpense(id: 2, amount: 10000, date: DateTime(2026, 8, 3))..walletKey = 'w_momo',
+    ]);
+    cubit = ExpenseCubit(repository: mockRepo);
+
+    await cubit.loadMonth(DateTime(2026, 8));
+    final loaded = cubit.state as ExpenseLoaded;
+    expect(loaded.balanceOf('w_momo'), 2000000 - 50000 - 10000);
+    expect(loaded.carriedOverBalance, 2000000 - 50000);
+    expect(loaded.balance, 2000000 - 60000);
   });
 
   test('loadMonth() khi loi emit ExpenseError', () async {

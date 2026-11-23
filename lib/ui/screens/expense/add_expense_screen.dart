@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/constants/categories.dart';
+import '../../../core/constants/wallets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_input_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
@@ -15,6 +16,7 @@ import '../../../logic/budget/budget_cubit.dart';
 import '../../../logic/budget/budget_state.dart';
 import '../../../logic/expense/expense_cubit.dart';
 import '../../widgets/category_picker.dart';
+import '../../widgets/wallet_picker.dart';
 import '../auth/auth_wrapper.dart';
 
 enum TransactionType { expense, income, transfer }
@@ -38,7 +40,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _isSaving = false;
   bool _amountError = false;
 
-  FundingSource _selectedSource = FundingSource.cash;
+  /// Ví chi/nhận tiền. Với chuyển tiền: ví nguồn.
+  String _walletKey = defaultWalletKey();
+
+  /// Chuyển tiền: ví đích.
+  String? _toWalletKey;
 
   /// Tên file ảnh hóa đơn (xem ReceiptStorage — KHÔNG lưu đường dẫn tuyệt đối)
   String? _receiptImagePath;
@@ -50,6 +56,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   bool _savedSuccessfully = false;
 
   bool get _isEditMode => widget.editExpense != null;
+
+  /// Giữ trường `source` đời cũ khớp với ví: bản app cũ đọc backup mới vẫn
+  /// xếp được giao dịch vào Tiền mặt / Tài khoản.
+  FundingSource get _legacySource =>
+      _walletKey == cashWalletKey ? FundingSource.cash : FundingSource.bank;
 
   /// Giữ [current] nếu nó là danh mục đang chọn được của loại thu/chi này,
   /// không thì lấy danh mục đầu tiên của loại đó.
@@ -84,7 +95,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       }
       
       _selectedDate = e.date;
-      _selectedSource = e.source;
+      _walletKey = e.effectiveWalletKey;
+      _toWalletKey = e.effectiveToWalletKey;
       _receiptImagePath = e.receiptImagePath;
     } else {
       _selectedDate = DateTime.now();
@@ -214,6 +226,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     _txType = value.first;
                     if (_txType == TransactionType.transfer) {
                       _selectedCategory = 'transfer';
+                      // Chọn sẵn ví đích: ví đang dùng đầu tiên khác ví nguồn
+                      _toWalletKey ??= WalletRegistry.active
+                          .map((w) => w.key)
+                          .where((k) => k != _walletKey)
+                          .firstOrNull;
                     } else {
                       _selectedCategory = _categoryForType(
                         _selectedCategory,
@@ -238,91 +255,44 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
 
             // ── Nguồn tiền ──
             if (_txType == TransactionType.transfer) ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Từ', style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(
-                              _selectedSource == FundingSource.cash ? PhosphorIcons.wallet() : PhosphorIcons.bank(),
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _selectedSource == FundingSource.cash ? 'Tiền mặt' : 'Tài khoản',
-                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    IconButton.filledTonal(
-                      onPressed: () {
-                        setState(() {
-                          _selectedSource = _selectedSource == FundingSource.cash
-                              ? FundingSource.bank
-                              : FundingSource.cash;
-                        });
-                      },
-                      icon: Icon(PhosphorIcons.arrowsLeftRight()),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text('Đến', style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Text(
-                              _selectedSource == FundingSource.cash ? 'Tài khoản' : 'Tiền mặt',
-                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              _selectedSource == FundingSource.cash ? PhosphorIcons.bank() : PhosphorIcons.wallet(),
-                              color: theme.colorScheme.primary,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
+              Text('Từ ví', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              WalletPicker(
+                selectedKey: _walletKey,
+                onSelected: (key) => setState(() {
+                  _walletKey = key;
+                  if (_toWalletKey == key) _toWalletKey = null;
+                }),
+              ),
+              Center(
+                child: IconButton.filledTonal(
+                  tooltip: 'Đảo chiều',
+                  onPressed: _toWalletKey == null
+                      ? null
+                      : () => setState(() {
+                            final from = _walletKey;
+                            _walletKey = _toWalletKey!;
+                            _toWalletKey = from;
+                          }),
+                  icon: const Icon(Icons.swap_vert),
                 ),
               ),
+              Text('Đến ví', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              WalletPicker(
+                selectedKey: _toWalletKey ?? '',
+                excludeKey: _walletKey,
+                onSelected: (key) => setState(() => _toWalletKey = key),
+              ),
             ] else ...[
-              Center(
-                child: SegmentedButton<FundingSource>(
-                  segments: [
-                    ButtonSegment(
-                      value: FundingSource.cash,
-                      label: const Text('Tiền mặt'),
-                      icon: Icon(PhosphorIcons.wallet(PhosphorIconsStyle.bold)),
-                    ),
-                    ButtonSegment(
-                      value: FundingSource.bank,
-                      label: const Text('Tài khoản'),
-                      icon: Icon(PhosphorIcons.bank(PhosphorIconsStyle.bold)),
-                    ),
-                  ],
-                  selected: {_selectedSource},
-                  onSelectionChanged: (value) {
-                    setState(() {
-                      _selectedSource = value.first;
-                    });
-                  },
-                ),
+              Text(
+                _txType == TransactionType.income ? 'Nhận vào ví' : 'Chi từ ví',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              WalletPicker(
+                selectedKey: _walletKey,
+                onSelected: (key) => setState(() => _walletKey = key),
               ),
             ],
 
@@ -516,6 +486,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       return;
     }
 
+    if (_txType == TransactionType.transfer &&
+        (_toWalletKey == null || _toWalletKey == _walletKey)) {
+      _showError('Chọn ví nhận tiền khác ví chuyển');
+      return;
+    }
+
     final expenseCubit = context.read<ExpenseCubit>();
     final isIncome = _txType == TransactionType.income;
     final isTransfer = _txType == TransactionType.transfer;
@@ -595,7 +571,11 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           ..category = finalCategory
           ..isIncome = isIncome
           ..isTransfer = isTransfer
-          ..source = _selectedSource
+          ..source = _legacySource
+          ..walletKey = _walletKey
+          ..toWalletKey = isTransfer ? _toWalletKey : null
+          ..isDebt = widget.editExpense!.isDebt
+          ..debtId = widget.editExpense!.debtId
           ..receiptImagePath = _receiptImagePath
           ..date = _selectedDate
           ..note = _noteController.text.trim().isEmpty ? null : _noteController.text.trim()
@@ -608,7 +588,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           category: finalCategory,
           isIncome: isIncome,
           isTransfer: isTransfer,
-          source: _selectedSource,
+          source: _legacySource,
+          walletKey: _walletKey,
+          toWalletKey: isTransfer ? _toWalletKey : null,
           receiptImagePath: _receiptImagePath,
           date: _selectedDate,
           note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),

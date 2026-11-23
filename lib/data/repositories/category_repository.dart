@@ -97,7 +97,7 @@ class CategoryRepository {
 
     final referenced = <String, bool>{}; // key → isIncome
     for (final e in await db.expenses.where().findAll()) {
-      if (e.isTransfer) continue;
+      if (!e.countsAsIncomeOrExpense) continue;
       referenced.putIfAbsent(e.category, () => e.isIncome);
     }
     for (final b in await db.budgets.where().findAll()) {

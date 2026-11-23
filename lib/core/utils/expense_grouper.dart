@@ -26,7 +26,7 @@ Map<DateTime, List<Expense>> groupExpensesByDate(
 
 /// Tính tổng dư thực tế trong ngày (thu nhập - chi tiêu).
 double calculateDayBalance(List<Expense> expenses) {
-  return expenses.where((e) => !e.isTransfer).fold<double>(
+  return expenses.where((e) => e.countsAsIncomeOrExpense).fold<double>(
     0.0,
     (sum, e) => sum + (e.isIncome ? e.amount : -e.amount),
   );

@@ -38,3 +38,22 @@ class CurrencyInputFormatter extends TextInputFormatter {
     }
   }
 }
+
+/// Đọc số tiền từ ô nhập đã định dạng ("1.250.000" → 1250000).
+/// Trả về null nếu ô trống hoặc không có chữ số.
+double? parseVndInput(String text) {
+  final digits = text.replaceAll(RegExp(r'[^\d]'), '');
+  if (digits.isEmpty) return null;
+  return double.tryParse(digits);
+}
+
+/// Định dạng số tiền để điền sẵn vào ô nhập dùng [CurrencyInputFormatter].
+String formatVndInput(double amount) {
+  if (amount == 0) return '';
+  return CurrencyInputFormatter()
+      .formatEditUpdate(
+        TextEditingValue.empty,
+        TextEditingValue(text: amount.abs().round().toString()),
+      )
+      .text;
+}

@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/constants/categories.dart';
+import '../../core/constants/wallets.dart';
+import 'wallet_picker.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
@@ -24,9 +26,17 @@ void showExpenseActionSheet(BuildContext context, Expense expense) {
   final theme = Theme.of(context);
   final isTransfer = expense.isTransfer;
   final category = getCategoryById(expense.category);
+  final fromWallet = getWalletByKey(expense.effectiveWalletKey);
+  final toWallet = isTransfer
+      ? getWalletByKey(expense.effectiveToWalletKey!)
+      : null;
   final categoryName = isTransfer
-      ? (expense.source == FundingSource.cash ? 'Nạp tiền vào tài khoản' : 'Rút tiền mặt') 
-      : (expense.isIncome ? 'Thu nhập' : category.name);
+      ? 'Chuyển tiền'
+      : (expense.isDebt ? (expense.note ?? 'Vay / nợ') : category.name);
+  // Khoản cố định và dòng tiền vay nợ sửa ở màn riêng của chúng
+  final lockedReason = expense.isDebt
+      ? 'Sửa trong mục Vay / nợ'
+      : (expense.isFixed ? 'Không thể sửa khoản thu/chi cố định' : null);
   final amountColor = isTransfer 
       ? theme.colorScheme.primary 
       : (expense.isIncome ? AppTheme.incomeGreen : AppTheme.expenseRed);
@@ -65,14 +75,14 @@ void showExpenseActionSheet(BuildContext context, Expense expense) {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: isTransfer 
+                      color: (isTransfer || expense.isDebt)
                           ? theme.colorScheme.primary.withValues(alpha: 0.15) 
                           : category.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(
-                      isTransfer ? PhosphorIcons.arrowsLeftRight(PhosphorIconsStyle.fill) : category.icon,
-                      color: isTransfer ? theme.colorScheme.primary : category.color,
+                      isTransfer ? PhosphorIcons.arrowsLeftRight(PhosphorIconsStyle.fill) : (expense.isDebt ? Icons.handshake : category.icon),
+                      color: (isTransfer || expense.isDebt) ? theme.colorScheme.primary : category.color,
                       size: 26,
                     ),
                   ),
@@ -107,55 +117,19 @@ void showExpenseActionSheet(BuildContext context, Expense expense) {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        if (isTransfer) ...[
+                        if (isTransfer)
                           Row(
                             children: [
-                              Icon(
-                                expense.source == FundingSource.cash ? PhosphorIcons.wallet() : PhosphorIcons.bank(),
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                expense.source == FundingSource.cash ? 'Tiền mặt' : 'Tài khoản',
-                                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                              ),
+                              Flexible(child: WalletLabel(walletKey: fromWallet.key)),
                               const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 4),
                                 child: Icon(Icons.arrow_forward, size: 12, color: Colors.grey),
                               ),
-                              Icon(
-                                expense.source == FundingSource.cash ? PhosphorIcons.bank() : PhosphorIcons.wallet(),
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                expense.source == FundingSource.cash ? 'Tài khoản' : 'Tiền mặt',
-                                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                              ),
+                              Flexible(child: WalletLabel(walletKey: toWallet!.key)),
                             ],
-                          ),
-                        ] else ...[
-                          Row(
-                            children: [
-                              Icon(
-                                expense.source == FundingSource.cash
-                                    ? PhosphorIcons.wallet()
-                                    : PhosphorIcons.bank(),
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                expense.source == FundingSource.cash ? 'Tiền mặt' : 'Tài khoản',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                          )
+                        else
+                          WalletLabel(walletKey: fromWallet.key),
                       ],
                     ),
                   ),
@@ -190,32 +164,30 @@ void showExpenseActionSheet(BuildContext context, Expense expense) {
 
             // Chỉnh sửa
             ListTile(
-              enabled: !expense.isFixed,
+              enabled: lockedReason == null,
               leading: Icon(
                 Icons.edit_outlined,
-                color: expense.isFixed
+                color: lockedReason != null
                     ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
                     : theme.colorScheme.primary,
               ),
               title: Text(
                 'Chỉnh sửa',
                 style: TextStyle(
-                  color: expense.isFixed
+                  color: lockedReason != null
                       ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
                       : null,
                 ),
               ),
               subtitle: Text(
-                expense.isFixed
-                    ? 'Không thể sửa khoản thu/chi cố định'
-                    : 'Thay đổi số tiền, danh mục, ghi chú',
+                lockedReason ?? 'Thay đổi số tiền, danh mục, ghi chú',
                 style: TextStyle(
-                  color: expense.isFixed
+                  color: lockedReason != null
                       ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
                       : null,
                 ),
               ),
-              onTap: expense.isFixed
+              onTap: lockedReason != null
                   ? null
                   : () {
                       Navigator.pop(sheetContext);

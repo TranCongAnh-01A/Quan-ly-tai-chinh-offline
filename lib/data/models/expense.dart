@@ -45,10 +45,52 @@ class Expense {
   /// Đánh dấu đây có phải là giao dịch chuyển tiền nội bộ không
   bool isTransfer = false;
 
-  /// Nguồn tiền sử dụng (Mặc định là Tiền mặt)
+  /// Nguồn tiền đời cũ, trước khi có nhiều ví. Chỉ còn dùng để suy ra ví
+  /// cho giao dịch cũ chưa có [walletKey] — xem [ExpenseWallet].
   @enumerated
   FundingSource source = FundingSource.cash;
 
+  /// Ví mà giao dịch rút tiền ra / nạp tiền vào. Với chuyển tiền: ví nguồn.
+  /// Null với giao dịch tạo trước khi có tính năng ví.
+  String? walletKey;
+
+  /// Chuyển tiền: ví đích.
+  String? toWalletKey;
+
+  /// Dòng tiền vay/cho vay/trả nợ: làm đổi số dư ví nhưng KHÔNG phải thu
+  /// nhập hay chi tiêu, nên bị loại khỏi thống kê và hạn mức giống chuyển tiền.
+  bool isDebt = false;
+
+  /// Khoản vay/nợ mà dòng tiền này thuộc về.
+  @Index()
+  int? debtId;
+
   /// Đường dẫn lưu ảnh hóa đơn (tùy chọn)
   String? receiptImagePath;
+}
+
+/// Mã 2 ví mặc định — trùng với FundingSource cũ.
+const String cashWalletKey = 'cash';
+const String bankWalletKey = 'bank';
+
+/// Giải ví thật của giao dịch, kể cả giao dịch cũ chưa có [Expense.walletKey].
+///
+/// Không migrate dữ liệu cũ mà suy ra lúc đọc: backup đời cũ khôi phục vào
+/// vẫn đúng mà không cần bước chuyển đổi nào.
+extension ExpenseWallet on Expense {
+  String get _legacyKey =>
+      source == FundingSource.cash ? cashWalletKey : bankWalletKey;
+
+  String get effectiveWalletKey => walletKey ?? _legacyKey;
+
+  /// Ví đích của chuyển tiền (null nếu không phải chuyển tiền).
+  String? get effectiveToWalletKey {
+    if (!isTransfer) return null;
+    if (toWalletKey != null) return toWalletKey;
+    // Đời cũ chỉ có 2 quỹ: chuyển từ quỹ này thì đích là quỹ kia
+    return source == FundingSource.cash ? bankWalletKey : cashWalletKey;
+  }
+
+  /// Có tính vào thu/chi (thống kê, hạn mức, tổng thu chi tháng) không.
+  bool get countsAsIncomeOrExpense => !isTransfer && !isDebt;
 }

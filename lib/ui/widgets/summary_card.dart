@@ -2,26 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/constants/wallets.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../logic/wallet/wallet_cubit.dart';
 
 class SummaryCard extends StatelessWidget {
   final double totalExpense;
   final double totalIncome;
   final double balance;
-  final double totalCash;
-  final double totalBank;
+  /// Số dư từng ví (mã ví → số dư).
+  final Map<String, double> walletBalances;
 
   const SummaryCard({
     super.key,
     required this.totalExpense,
     required this.totalIncome,
     required this.balance,
-    required this.totalCash,
-    required this.totalBank,
+    required this.walletBalances,
   });
 
   @override
   Widget build(BuildContext context) {
+    context.watchWallets();
+    // Ví đang dùng luôn hiện; ví đã đóng chỉ hiện nếu vẫn còn tiền
+    final shownWallets = WalletRegistry.all
+        .where((w) => !w.isArchived || (walletBalances[w.key] ?? 0) != 0)
+        .toList();
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -54,13 +61,20 @@ class SummaryCard extends StatelessWidget {
 
           const SizedBox(height: 20),
           
-          // Chi tiết Cash / Bank
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          // Số dư từng ví
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 24,
+            runSpacing: 12,
             children: [
-              _buildMiniBalance(context, 'Tiền mặt', totalCash, PhosphorIcons.wallet(PhosphorIconsStyle.bold)),
-              const SizedBox(width: 24),
-              _buildMiniBalance(context, 'Tài khoản', totalBank, PhosphorIcons.bank(PhosphorIconsStyle.bold)),
+              for (final w in shownWallets)
+                _buildMiniBalance(
+                  context,
+                  w.name,
+                  walletBalances[w.key] ?? 0,
+                  w.icon,
+                  w.color,
+                ),
             ],
           ),
 
@@ -97,10 +111,11 @@ class SummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMiniBalance(BuildContext context, String label, double amount, IconData icon) {
+  Widget _buildMiniBalance(BuildContext context, String label, double amount, IconData icon, Color color) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
+        Icon(icon, size: 16, color: color),
         const SizedBox(width: 6),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,

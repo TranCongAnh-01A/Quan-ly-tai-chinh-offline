@@ -94,7 +94,7 @@ class StatsCubit extends Cubit<StatsState> {
     final incomesByCategory = <String, double>{};
 
     for (final e in expenses) {
-      if (e.isTransfer) continue;
+      if (!e.countsAsIncomeOrExpense) continue;
       if (e.isIncome) {
         totalIncome += e.amount;
         incomesByCategory[e.category] =

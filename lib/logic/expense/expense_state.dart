@@ -23,10 +23,16 @@ class ExpenseLoading extends ExpenseState {
 /// Đã tải xong — chứa danh sách chi tiêu + tổng hợp
 class ExpenseLoaded extends ExpenseState {
   final List<Expense> expenses;
+
+  /// Tổng chi / thu trong tháng đang xem (không tính chuyển tiền, vay nợ).
   final double totalExpense;
   final double totalIncome;
-  final double totalCash;
-  final double totalBank;
+
+  /// Số dư từng ví (theo mã ví) tính tới hết tháng đang xem, đã cộng số dư
+  /// ban đầu của ví.
+  final Map<String, double> walletBalances;
+
+  /// Tổng tài sản lúc đầu tháng đang xem.
   final double carriedOverBalance;
   final DateTime selectedMonth;
 
@@ -34,22 +40,23 @@ class ExpenseLoaded extends ExpenseState {
     required this.expenses,
     required this.totalExpense,
     required this.totalIncome,
-    required this.totalCash,
-    required this.totalBank,
+    required this.walletBalances,
     required this.carriedOverBalance,
     required this.selectedMonth,
   });
 
-  /// Balance = Dư đầu kỳ + Thu nhập trong kỳ - Chi tiêu trong kỳ
-  double get balance => carriedOverBalance + totalIncome - totalExpense;
+  double balanceOf(String walletKey) => walletBalances[walletKey] ?? 0;
+
+  /// Tổng tài sản = tổng số dư mọi ví (kể cả ví đã đóng).
+  double get balance =>
+      walletBalances.values.fold(0.0, (sum, value) => sum + value);
 
   @override
   List<Object?> get props => [
         expenses,
         totalExpense,
         totalIncome,
-        totalCash,
-        totalBank,
+        walletBalances,
         carriedOverBalance,
         selectedMonth,
       ];
