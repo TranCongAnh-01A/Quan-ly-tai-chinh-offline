@@ -47,6 +47,38 @@ Cài xong bản mới thì nhập lại.
 | Không nhận được thông báo nhắc | **Cài đặt máy → Ứng dụng → Giản Ký → Thông báo** → bật. Khoản đến hạn vẫn luôn hiện ở Trang chủ trong app. |
 | Không thấy Giản Ký trong danh sách widget | Mở app 1 lần sau khi cài rồi tìm lại. |
 
+## Nếu bạn tự build từ source
+
+Mỗi máy tính có một **debug key** riêng để ký APK (file `C:\Users\<tên>\.android\debug.keystore`).
+Bạn tự build thì APK mang chữ ký khác với APK trong nhóm. Hệ quả:
+
+- **Không cài đè chéo được.** Trên cùng 1 điện thoại, đang dùng bản người A build mà cài bản người B build
+  (hoặc ngược lại) sẽ báo **"Xung đột gói"**, phải gỡ app, và gỡ app là mất dữ liệu.
+  Ai chỉ cài bản do chính mình build lên máy mình thì không sao.
+- **Sao lưu Google Drive báo lỗi 10.** Đăng nhập Google gắn với mã SHA-1 của khóa ký trong project Google Cloud
+  của app. Khóa khác thì đăng nhập bị từ chối. Các tính năng khác chạy offline nên không ảnh hưởng.
+
+Chọn 1 trong 2 cách:
+
+1. **Một người build, gửi APK cho cả nhóm** (cách đang dùng). Không phải làm gì thêm.
+2. **Nhiều người cùng build: dùng chung 1 file khóa.**
+   - Người build chính gửi riêng file `debug.keystore` của mình qua tin nhắn riêng. **Không đưa lên git.**
+   - Người nhận sao lưu file `debug.keystore` cũ của mình, rồi chép file nhận được đè vào
+     `C:\Users\<tên>\.android\debug.keystore`.
+   - Khi đó APK của mọi người có cùng chữ ký: cài đè chéo được và đăng nhập Drive chạy luôn.
+
+Nếu không muốn dùng chung khóa mà vẫn cần sao lưu Drive: lấy SHA-1 của máy mình bằng lệnh dưới, rồi nhờ
+chủ project Google Cloud thêm vào OAuth client Android (hoặc tự tạo project riêng theo
+[google_drive_api_setup.md](../google_drive_api_setup.md)). `keytool` nằm trong thư mục
+`jbr\bin` của Android Studio nếu máy báo không tìm thấy lệnh.
+
+```powershell
+keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+```
+
+> Người build chính nên **sao lưu file `debug.keystore`** ra chỗ an toàn. Cài lại Windows hay đổi máy mà mất
+> file này thì bản build sau sẽ ký khác, cả nhóm phải gỡ app cài lại.
+
 ## Nên biết
 
 - Dữ liệu chỉ nằm trên máy bạn, app không gửi đi đâu trừ khi bạn tự bật sao lưu Google Drive.
