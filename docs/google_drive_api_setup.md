@@ -95,6 +95,39 @@ keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androi
 3. Điền các thông tin bắt buộc: **App name** (Giản Ký), **User support email**, và **Developer contact information**.
 4. Chuyển sang bước **Scopes** (Phạm vi truy cập). Nhấn **Add or remove scopes**.
 5. Nhập vào ô tìm kiếm chuỗi: `https://www.googleapis.com/auth/drive.appdata` và tích chọn nó. (Đây là quyền cho phép app ghi dữ liệu vào thư mục ẩn, không can thiệp vào các file khác của người dùng).
-6. Thêm các tài khoản email thử nghiệm (Test users) vào nếu dự án của bạn vẫn đang ở trạng thái Testing. Nếu bạn publish dự án ra công chúng (In production), có thể sẽ cần Google kiểm duyệt quyền này.
+6. Trong lúc phát triển, dự án ở trạng thái **Testing**: chỉ các email nằm trong danh sách **Test users** (tối đa 100) mới đăng nhập được, người khác bị Google chặn ngay ở bảng đăng nhập. Muốn ai tải app về cũng dùng được ngay thì làm Bước 6.
+
+---
+
+## Bước 6: Mở cho mọi người dùng (không cần thêm Test users)
+
+Có 2 điều kiện, thiếu một là người lạ không đăng nhập được:
+
+### 6.1. Chuyển OAuth consent screen sang **In production**
+1. Google Cloud Console → **Google Auth Platform** → **Audience** (giao diện cũ: *OAuth consent screen*).
+2. Ở mục **Publishing status**, bấm **Publish app** → xác nhận.
+3. Từ lúc này mọi tài khoản Google đều đăng nhập được, danh sách Test users không còn tác dụng.
+
+> 📌 App chỉ xin `drive.appdata` — Google xếp vào nhóm **non-sensitive** (không nhạy cảm), nên **không phải** qua thẩm định scope nhạy cảm / restricted (không cần video demo hay đánh giá bảo mật CASA).
+>
+> Chỉ cần thông tin thương hiệu cơ bản ở mục **Branding**: tên app, email hỗ trợ, email liên hệ. Nếu tải **logo** lên hoặc điền domain trang chủ / chính sách quyền riêng tư thì Google sẽ yêu cầu **xác minh thương hiệu** (vài ngày) trước khi các thông tin đó hiển thị — không muốn chờ thì đừng tải logo.
+
+### 6.2. Đăng ký SHA-1 của **khóa ký bản phát hành**
+OAuth client Android gắn với cặp **tên gói + SHA-1 của chứng chỉ ký APK**. Người dùng không phải làm gì, nhưng APK họ cài phải được ký bằng khóa có SHA-1 đã đăng ký:
+
+| Cách phát hành | SHA-1 cần thêm vào OAuth client Android |
+|---|---|
+| Gửi file APK/AAB tự build | SHA-1 của keystore release (`android/key.properties`) |
+| Google Play có bật **Play App Signing** | SHA-1 trong Play Console → *Test and release* → *App integrity* → **App signing key certificate** (khác với upload key!) |
+| Bản ký bằng debug key | SHA-1 debug của **riêng máy đã build** — máy khác build sẽ ra SHA-1 khác và bị lỗi 10 |
+
+Lấy SHA-1 của keystore release:
+```bash
+keytool -list -v -keystore <đường_dẫn_tới_file_.jks> -alias <tên_alias>
+```
+
+Một OAuth client Android chỉ chứa 1 SHA-1 → muốn cả bản debug lẫn bản release đều đăng nhập được thì tạo **thêm client Android** cùng tên gói cho mỗi SHA-1 (Credentials → Create credentials → OAuth client ID → Android).
+
+> ⚠️ Người tự build lại từ mã nguồn (fork) sẽ ký bằng khóa của họ, nên luôn phải dùng dự án Google Cloud riêng theo các bước trên — đây là cơ chế của Google, không tránh được.
 
 🎉 **Hoàn tất!** Giờ đây bạn đã có thể khởi chạy ứng dụng Giản Ký và thử nghiệm tính năng đồng bộ đám mây (Cloud Sync) thành công.
