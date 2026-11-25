@@ -642,17 +642,32 @@ class ImportService {
     }
   }
 
+  /// Mở bộ chọn file mà không để app tự khóa khi bộ chọn che màn hình.
+  ///
+  /// Phải trả cờ về trong `finally`: nếu pickFiles() ném lỗi (VD: thiếu
+  /// quyền), cờ kẹt ở true thì app không bao giờ tự khóa nữa.
+  Future<FilePickerResult?> _pickFileWithoutLock({
+    required List<String> allowedExtensions,
+  }) async {
+    AuthWrapper.pauseLock = true;
+    try {
+      return await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: allowedExtensions,
+      );
+    } finally {
+      AuthWrapper.pauseLock = false;
+    }
+  }
+
   /// Import từ file JSON đã xuất trước đó
   /// Sẽ XÓA TOÀN BỘ dữ liệu hiện tại trước khi Import để đảm bảo không bị lỗi ID.
   Future<bool> importFromJson() async {
     try {
-      AuthWrapper.pauseLock = true;
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final result = await _pickFileWithoutLock(
         // Gói backup mới là .zip (kèm ảnh hóa đơn), bản cũ là .json
         allowedExtensions: ['json', 'zip'],
       );
-      AuthWrapper.pauseLock = false;
 
       if (result == null || result.files.single.path == null) {
         return false;
@@ -674,12 +689,7 @@ class ImportService {
   /// Import từ file ZIP chứa các file CSV
   Future<bool> importFromCsvZip() async {
     try {
-      AuthWrapper.pauseLock = true;
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-      );
-      AuthWrapper.pauseLock = false;
+      final result = await _pickFileWithoutLock(allowedExtensions: ['zip']);
 
       if (result == null || result.files.single.path == null) {
         return false;

@@ -215,12 +215,10 @@ class ExportService {
     final file = File('${directory.path}/monejour_backup.json');
     await file.writeAsString(jsonString);
 
-    AuthWrapper.pauseLock = true;
-    await Share.shareXFiles(
+    await _shareWithoutLock(
       [XFile(file.path)],
       subject: 'MoneJour Backup JSON',
     );
-    AuthWrapper.pauseLock = false;
   }
 
   String _escapeCsvField(String? value) {
@@ -336,12 +334,27 @@ class ExportService {
     final zipFile = File('${tempDir.path}/monejour_export.zip');
     await zipFile.writeAsBytes(zipData);
 
-    AuthWrapper.pauseLock = true;
-    await Share.shareXFiles(
+    await _shareWithoutLock(
       [XFile(zipFile.path)],
       subject: 'MoneJour Export CSV (Zip)',
       text: 'Dữ liệu các bảng đã được xuất dưới định dạng CSV.',
     );
-    AuthWrapper.pauseLock = false;
+  }
+
+  /// Mở bảng chia sẻ mà không để app tự khóa khi bảng che màn hình.
+  ///
+  /// Trả cờ về trong `finally`: share lỗi mà cờ kẹt ở true thì app không bao
+  /// giờ tự khóa nữa.
+  Future<void> _shareWithoutLock(
+    List<XFile> files, {
+    String? subject,
+    String? text,
+  }) async {
+    AuthWrapper.pauseLock = true;
+    try {
+      await Share.shareXFiles(files, subject: subject, text: text);
+    } finally {
+      AuthWrapper.pauseLock = false;
+    }
   }
 }
