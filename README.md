@@ -1,59 +1,92 @@
-# Giản Ký (MoneJour) - Quản lý tài chính cá nhân & Nhật ký
+<div align="center">
 
-**Giản Ký** là một ứng dụng quản lý chi tiêu cá nhân kết hợp ghi chú nhật ký dành cho người Việt. Ứng dụng được xây dựng trên nền tảng Flutter với triết lý **Offline-first** (100% hoạt động mượt mà không cần internet) và đề cao tối đa quyền riêng tư của người dùng.
+<img src="assets/images/app_icon.png" alt="Giản Ký" width="112" />
 
-## ✨ Tính năng nổi bật
+# Giản Ký (MoneJour)
 
-- 🔒 **Bảo mật & Offline-first**: Mọi dữ liệu thu/chi và nhật ký đều được lưu trữ hoàn toàn cục bộ trên thiết bị của bạn bằng cơ sở dữ liệu Isar (NoSQL). Ứng dụng không thu thập, theo dõi hay gửi dữ liệu của bạn về bất kỳ máy chủ bên thứ ba nào.
-- 📊 **Quản lý thu chi thông minh**: Theo dõi chi tiêu theo danh mục, thiết lập hạn mức (ngân sách) cho từng khoản, và hỗ trợ ghi chép nhanh các khoản chi cố định (template).
-- 📝 **Nhật ký cá nhân**: Trình soạn thảo văn bản phong phú để bạn tự do ghi chú lại cảm xúc và sự kiện mỗi ngày.
-- ☁️ **Đồng bộ Google Drive**: Tùy chọn sao lưu (backup) và khôi phục (restore) dữ liệu thông qua thư mục ẩn của tài khoản Google Drive cá nhân. Dữ liệu hoàn toàn nằm trong quyền kiểm soát của bạn.
-- 🔐 **Khóa bảo vệ đa lớp**: Hỗ trợ mã PIN, sinh trắc học (Vân tay/Face ID), và câu hỏi bảo mật để chống truy cập trái phép.
-- 🌙 **Giao diện hiện đại**: Hỗ trợ Dark/Light Mode với ngôn ngữ thiết kế Material 3 đẹp mắt.
+**Quản lý chi tiêu cá nhân và nhật ký trong một ứng dụng, chạy 100% offline.**
 
-## 🛠 Công nghệ sử dụng (Tech Stack)
+[![Flutter](https://img.shields.io/badge/Flutter-%E2%89%A53.19-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-%E2%89%A53.3-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)](docs/misc/huong_dan_cai_dat_android.md)
+[![Offline-first](https://img.shields.io/badge/offline-first-success)](#-quyền-riêng-tư)
 
-- **Framework**: Flutter (Dart)
-- **Cơ sở dữ liệu**: Isar Database
-- **State Management**: flutter_bloc (Cubit)
-- **Đồ thị/Biểu đồ**: fl_chart
-- **Đồng bộ đám mây**: Google Drive API & Google Sign-In
+[Tính năng](#-tính-năng) · [Cài đặt](#-cài-đặt-cho-người-dùng) · [Phát triển](#-bắt-đầu-phát-triển) · [Kiến trúc](#-kiến-trúc) · [Tài liệu](#-tài-liệu) · [Đóng góp](#-đóng-góp)
 
-## 🚀 Hướng dẫn cài đặt nhanh
+</div>
 
-1. Đảm bảo bạn đã cài đặt Flutter SDK (v3.19.0 trở lên) và Dart (v3.3.0 trở lên).
-2. Clone repository này về máy:
+---
 
-   ```bash
-   git clone <đường_dẫn_repo_của_bạn>
-   cd <tên_thư_mục>
-   ```
+## Giới thiệu
 
-3. Cài đặt các gói phụ thuộc (dependencies):
+Giản Ký giúp bạn ghi lại tiền vào, tiền ra và cả những gì đã xảy ra trong ngày, ngay trên điện thoại.
+Dữ liệu nằm trên máy của bạn: ứng dụng không cần tài khoản, không có máy chủ riêng và không gửi dữ liệu đi đâu.
+Sao lưu lên Google Drive là tùy chọn, và bản sao lưu nằm trong Drive của chính bạn.
 
-   ```bash
-   flutter pub get
-   ```
+## ✨ Tính năng
 
-4. Chạy trình tạo mã tự động (bắt buộc để tạo model cho Isar Database):
+| Nhóm | Chi tiết |
+|---|---|
+| **Thu chi** | Ghi khoản thu/chi theo danh mục và ví, khoản chi cố định có nhắc hạn, ghi nhanh từ widget màn hình chính |
+| **Ngân sách & mục tiêu** | Hạn mức chi theo danh mục, mục tiêu tiết kiệm, theo dõi khoản nợ / cho vay |
+| **Đọc hóa đơn** | Chụp hóa đơn, nhận dạng chữ bằng ML Kit chạy ngay trên máy, không cần mạng |
+| **Thống kê** | Biểu đồ và báo cáo theo thời gian, danh mục, ví |
+| **Nhật ký** | Trình soạn thảo ghi chú cảm xúc và sự kiện mỗi ngày |
+| **Bảo mật** | Khóa bằng mã PIN, vân tay / Face ID, câu hỏi bảo mật khi quên PIN |
+| **Sao lưu** | Xuất/nhập gói `.zip` (CSV + ảnh hóa đơn), sao lưu và khôi phục qua Google Drive |
+| **Giao diện** | Material 3, chế độ sáng / tối |
 
-   ```bash
-   dart run build_runner build --delete-conflicting-outputs
-   ```
+## 🔒 Quyền riêng tư
 
-5. Khởi chạy ứng dụng (trên máy ảo hoặc thiết bị thật):
+- Toàn bộ dữ liệu lưu cục bộ trong cơ sở dữ liệu [Isar](https://isar.dev); thông tin nhạy cảm dùng `flutter_secure_storage`.
+- Không có analytics, quảng cáo hay máy chủ trung gian.
+- Mô hình ML Kit được đóng gói sẵn trong app (không tải qua Google Play Services), nên tính năng đọc hóa đơn chạy được khi không có mạng.
+- Google Drive chỉ được dùng khi bạn tự bật; app lưu bản sao lưu vào thư mục dữ liệu ẩn của ứng dụng trong Drive của bạn.
 
-   ```bash
-   flutter run
-   ```
+## 📲 Cài đặt cho người dùng
 
-## 📦 Build bản phát hành (Android)
+Ứng dụng chưa có trên Play Store. Hiện chỉ hỗ trợ **Android**, cài bằng file APK:
 
-Mặc định bản release được ký bằng **debug key** để `flutter run --release` chạy
-được ngay — bản này **không đăng lên Play Store được**.
+1. Tải `app-arm64-v8a-release.apk` (dùng cho hầu hết điện thoại từ 2017 trở lại đây).
+2. Mở file, cho phép cài từ nguồn này, rồi bấm **Cài đặt**.
 
-Để ký bằng khóa thật, tạo file `android/key.properties` (file này đã được
-`.gitignore`, tuyệt đối không commit):
+Hướng dẫn đầy đủ (chọn đúng file, cảnh báo Play Protect, sao lưu trước khi cập nhật): [huong_dan_cai_dat_android.md](docs/misc/huong_dan_cai_dat_android.md).
+
+## 🚀 Bắt đầu phát triển
+
+**Yêu cầu:** Flutter SDK ≥ 3.19, Dart ≥ 3.3, Android SDK (hoặc máy ảo Android).
+
+```bash
+git clone https://github.com/TranCongAnh-01A/Quan-ly-tai-chinh-offline.git
+cd Quan-ly-tai-chinh-offline
+
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs   # sinh code cho model Isar (bắt buộc)
+flutter run
+```
+
+Chạy kiểm thử:
+
+```bash
+flutter test
+```
+
+Tính năng sao lưu Google Drive cần cấu hình OAuth riêng, xem [google_drive_api_setup.md](docs/google_drive_api_setup.md).
+
+## 📦 Build bản phát hành
+
+| Mục đích | Lệnh | Dung lượng |
+|---|---|---|
+| Đăng Play Store | `flutter build appbundle --release` | Play Store chỉ gửi phần hợp với từng máy |
+| Gửi APK cài trực tiếp | `flutter build apk --release --split-per-abi` | ~36 MB (arm64), ~30 MB (armv7) |
+| Một APK cho mọi máy | `flutter build apk --release` | ~95 MB, nên tránh |
+
+<details>
+<summary><b>Ký bản release bằng khóa thật</b></summary>
+
+Mặc định bản release được ký bằng **debug key** để `flutter run --release` chạy được ngay; bản này không đăng lên Play Store được.
+
+Tạo file `android/key.properties` (đã có trong `.gitignore`, **không commit**):
 
 ```properties
 storePassword=<mật_khẩu_keystore>
@@ -62,36 +95,62 @@ keyAlias=<tên_alias>
 storeFile=<đường_dẫn_tới_file_.jks>
 ```
 
-Có file này thì `flutter build appbundle --release` tự động ký bằng khóa thật.
+Khi có file này, các lệnh build release sẽ tự ký bằng khóa thật.
 
-### Chọn lệnh build theo mục đích
+</details>
 
-| Mục đích | Lệnh | Dung lượng |
-|---|---|---|
-| Đăng Play Store | `flutter build appbundle --release` | Play Store chỉ gửi phần đúng máy người dùng |
-| Gửi file APK cài trực tiếp | `flutter build apk --release --split-per-abi` | ~36 MB (arm64), ~30 MB (armv7) |
-| APK chạy mọi máy (1 file) | `flutter build apk --release` | ~95 MB |
+<details>
+<summary><b>Vì sao APK nặng như vậy?</b></summary>
 
-**Tránh gửi APK universal** (lệnh cuối): nó gói thư viện native của cả 3 kiến
-trúc CPU nên nặng gấp gần 3 lần. Với `--split-per-abi`, gần như mọi điện thoại
-Android hiện nay dùng file `app-arm64-v8a-release.apk`; máy rất cũ (trước
-khoảng 2017) dùng `app-armeabi-v7a-release.apk`; `x86_64` chỉ cho máy ảo.
+Mỗi kiến trúc CPU gồm Flutter engine (~11 MB), code Dart của app (~9 MB) và ML Kit đọc hóa đơn (~10,5 MB).
+APK universal gói cả ba kiến trúc nên nặng gần gấp ba; với `--split-per-abi`, điện thoại hiện nay dùng file `arm64-v8a`, máy rất cũ dùng `armeabi-v7a`, còn `x86_64` chỉ dành cho máy ảo.
 
-Thành phần nặng nhất mỗi kiến trúc là Flutter engine (~11 MB), code Dart của
-app (~9 MB) và **ML Kit đọc hóa đơn (~10,5 MB)**. ML Kit được cố ý đóng gói
-sẵn trong app thay vì dùng bản qua Google Play Services (nhẹ hơn ~10 MB):
-bản Play Services phải tải model qua mạng ở lần dùng đầu và cần máy có
-Play Services — trái với nguyên tắc chạy offline 100% của app.
+ML Kit được cố ý đóng gói sẵn thay vì dùng bản qua Google Play Services (nhẹ hơn ~10 MB), vì bản đó phải tải model qua mạng ở lần dùng đầu và cần máy có Play Services, trái với nguyên tắc chạy offline của app.
 
-## 📚 Tài liệu chi tiết
+</details>
 
-Để tìm hiểu sâu hơn về kiến trúc dự án, cách thiết lập cấu hình nâng cao, hoặc cách đóng góp mã nguồn, vui lòng xem trong thư mục `docs/`:
+## 🏗 Kiến trúc
 
-- [Bản đồ Tài liệu (INDEX)](docs/INDEX.md)
-- [Hướng dẫn thiết lập chi tiết](docs/mone_jour_setup.md)
-- [Hướng dẫn cấu hình Google Drive API (để bật tính năng Cloud Sync)](docs/google_drive_api_setup.md)
-- [Cẩm nang cho người mới & Hướng dẫn đóng góp (ONBOARDING)](docs/ONBOARDING.md)
+| Thành phần | Công nghệ |
+|---|---|
+| Framework | Flutter (Dart), Material 3 |
+| Cơ sở dữ liệu | Isar Community (NoSQL, cục bộ) |
+| Quản lý trạng thái | `flutter_bloc` (Cubit) |
+| Biểu đồ | `fl_chart` |
+| Nhận dạng hóa đơn | `google_mlkit_text_recognition` (on-device) |
+| Bảo mật | `local_auth`, `flutter_secure_storage` |
+| Đồng bộ | Google Drive API, Google Sign-In |
+| Nhắc nhở & widget | `flutter_local_notifications`, `home_widget` |
 
-## 🤝 Đóng góp (Contributing)
+```
+lib/
+├── core/       # hằng số, theme, tiện ích dùng chung
+├── data/       # model Isar và repository
+├── logic/      # Cubit theo từng nghiệp vụ (expense, budget, debt, journal, wallet, ...)
+├── services/   # database, sao lưu Drive, xuất/nhập, OCR, nhắc nhở, widget, lưu trữ an toàn
+└── ui/         # màn hình, widget, điều hướng
+test/           # unit test và widget test
+```
 
-Dự án này là mã nguồn mở. Mọi đóng góp dưới hình thức báo lỗi (issues), đóng góp ý tưởng, hoặc mã nguồn (pull requests) đều được hoan nghênh nồng nhiệt! Xin vui lòng đọc file [ONBOARDING](docs/ONBOARDING.md) trước khi bắt đầu.
+Chi tiết luồng dữ liệu và quy tắc nghiệp vụ: [mone_jour_architecture_and_logic.md](docs/mone_jour_architecture_and_logic.md).
+
+## 📚 Tài liệu
+
+| Tài liệu | Nội dung |
+|---|---|
+| [INDEX](docs/INDEX.md) | Bản đồ toàn bộ tài liệu |
+| [ONBOARDING](docs/ONBOARDING.md) | Cẩm nang cho người mới và quy trình đóng góp |
+| [Thiết lập chi tiết](docs/mone_jour_setup.md) | Cài môi trường và cấu hình nâng cao |
+| [Google Drive API](docs/google_drive_api_setup.md) | Bật tính năng sao lưu đám mây |
+| [Cài trên Android](docs/misc/huong_dan_cai_dat_android.md) | Hướng dẫn cho người dùng cuối |
+
+## 🤝 Đóng góp
+
+Mọi báo lỗi, đề xuất và pull request đều được hoan nghênh.
+
+1. Đọc [ONBOARDING](docs/ONBOARDING.md) trước khi bắt đầu.
+2. Tạo nhánh mới từ `main` (ví dụ `feat/ten-tinh-nang`, `fix/mo-ta-loi`).
+3. Đặt tên commit theo [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, ...).
+4. Chạy `flutter analyze` và `flutter test` trước khi mở pull request.
+
+Báo lỗi tại [Issues](https://github.com/TranCongAnh-01A/Quan-ly-tai-chinh-offline/issues), kèm phiên bản app, đời máy và các bước tái hiện.
