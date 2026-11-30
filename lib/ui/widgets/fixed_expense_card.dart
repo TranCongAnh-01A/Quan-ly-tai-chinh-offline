@@ -52,30 +52,22 @@ class FixedExpenseCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Icon + hạn ──
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: category.color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        category.icon,
-                        color: category.color,
-                        size: 22,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (template.dueDay != null)
-                      _DueBadge(
-                        text: isPending ? 'Chờ xác nhận' : 'Ngày ${template.dueDay}',
-                        color: isPending ? AppTheme.expenseRed : theme.colorScheme.onSurfaceVariant,
-                      ),
-                  ],
+                // ── Icon ──
+                // Nhãn hạn không đặt cạnh icon: trên Trang chủ 3 thẻ chia nhau
+                // 1 hàng nên mỗi thẻ chỉ còn ~70–90dp bên trong, không đủ cho
+                // icon + "Chờ xác nhận" → tràn. Nhãn nằm ở dòng riêng bên dưới.
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: category.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    category.icon,
+                    color: category.color,
+                    size: 20,
+                  ),
                 ),
 
                 const Spacer(),
@@ -104,6 +96,15 @@ class FixedExpenseCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+
+                // ── Hạn ──
+                if (template.dueDay != null) ...[
+                  const SizedBox(height: 4),
+                  _DueBadge(
+                    text: isPending ? 'Chờ xác nhận' : 'Ngày ${template.dueDay}',
+                    color: isPending ? AppTheme.expenseRed : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ],
             ),
           ),
@@ -130,6 +131,8 @@ class _DueBadge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

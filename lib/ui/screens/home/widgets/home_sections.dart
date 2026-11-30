@@ -192,7 +192,8 @@ class FixedExpenseSection extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: 125,
+          // Đủ cho icon + tên + số tiền + nhãn hạn (xem FixedExpenseCard)
+          height: 140,
           child: PageView.builder(
             controller: PageController(viewportFraction: 1.0),
             itemCount: (templates.length / 3).ceil(),
