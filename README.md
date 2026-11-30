@@ -13,7 +13,11 @@
 ![Isar](https://img.shields.io/badge/database-Isar-7B61FF)
 ![Offline](https://img.shields.io/badge/offline-100%25-success)
 
-[Tính năng](#-tính-năng) · [Cài đặt](#-cài-đặt) · [Sử dụng](#-sử-dụng) · [Phát triển](#-phát-triển) · [Kiến trúc](#-kiến-trúc) · [Định hướng](#-định-hướng)
+[Tính năng](#-tính-năng) · [Ảnh chụp](#-ảnh-chụp) · [Cài đặt](#-cài-đặt) · [Sử dụng](#-sử-dụng) · [Phát triển](#-phát-triển) · [Kiến trúc](#-kiến-trúc) · [Định hướng](#-định-hướng)
+
+<br/>
+
+<img src="docs/screenshots/home.jpg" alt="Trang chủ: tổng tài sản, số dư từng ví, thu chi trong tháng, ô nhập nhanh" width="300"/>
 
 </div>
 
@@ -58,6 +62,41 @@ Xây dựng bằng **Flutter** với **Isar** làm cơ sở dữ liệu cục b�
 - **Sao lưu tự động** trước mỗi lần khôi phục / nhập file, có màn hình để khôi phục lại.
 - **Sao lưu Google Drive** (tuỳ chọn) vào thư mục dữ liệu ẩn trong Drive của chính bạn.
 - Giao diện Material 3, sáng / tối.
+
+## 🖼 Ảnh chụp
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/add-transaction.jpg" alt="Màn hình thêm giao dịch"/>
+      <br/><sub><b>Thêm giao dịch</b>: chi tiêu, thu nhập, chuyển tiền; đính kèm ảnh hóa đơn</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/stats.jpg" alt="Biểu đồ tròn chi tiêu theo danh mục"/>
+      <br/><sub><b>Thống kê</b>: tỷ lệ chi tiêu theo danh mục</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/reports.jpg" alt="Báo cáo so với tháng trước và xu hướng 12 tháng"/>
+      <br/><sub><b>Báo cáo</b>: so với tháng trước, xu hướng 12 tháng</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/journal.jpg" alt="Danh sách ghi chú kèm tâm trạng"/>
+      <br/><sub><b>Ghi chú</b>: tâm trạng mỗi ngày đối chiếu với chi tiêu</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/transactions.jpg" alt="Danh sách giao dịch gần đây"/>
+      <br/><sub><b>Chi tiêu</b>: giao dịch theo ngày, có bộ lọc</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/settings.jpg" alt="Màn hình cài đặt"/>
+      <br/><sub><b>Cài đặt</b>: Google Drive, ví, danh mục, khoá app</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Ảnh chụp trên máy ảo Android với dữ liệu mẫu.</sub>
 
 ## 📦 Cài đặt
 
